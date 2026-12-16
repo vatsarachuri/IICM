@@ -44,7 +44,7 @@ function App() {
       {s === 'map' && <MapScreen />}
       {s === 'tickets' && <Tickets />}
       {s === 'more' && <MoreHub go={go} />}
-      {s === 'attendance' && <Attendance initialCode={checkin} />}
+      {s === 'attendance' && <Attendance initialCode={checkin} onCodeUsed={() => setCheckin(undefined)} />}
       {s === 'contentions' && <Contentions />}
       {s === 'notices' && <Notices />}
       {s === 'lostfound' && <LostFoundScreen />}

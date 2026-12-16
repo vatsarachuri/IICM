@@ -198,7 +198,7 @@ language plpgsql security definer set search_path = public as $$
 declare v_inv invites; v_p profiles;
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
-  select * into v_inv from invites where code = upper(trim(p_code));
+  select * into v_inv from invites where code = upper(trim(p_code)) for update;
   if not found then raise exception 'Invalid invite code'; end if;
   select * into v_p from profiles where id = v_inv.profile_id;
   if v_p.claimed then raise exception 'This invite was already used'; end if;
@@ -229,7 +229,7 @@ end $$;
 
 -- Host-only bulk import. rows: [{name,email,phone,club,bus}] → returns [{name,code}]
 create or replace function public.import_roster(rows jsonb) returns table(name text, code text)
-language plpgsql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public, extensions as $$
 declare r jsonb; v_id uuid; v_code text; v_club uuid;
 begin
   if not public.has_perm('people') then raise exception 'Not allowed'; end if;
@@ -249,6 +249,50 @@ end $$;
 create or replace function public.purge_expired_locations() returns void language sql security definer set search_path = public as
 $$ delete from locations where expires_at < now() $$;
 
+-- ---------- column guards ----------
+-- RLS decides which rows someone may write; these triggers decide which fields.
+-- SECURITY DEFINER RPCs and the SQL editor run as another role and are trusted.
+create or replace function public.guard_profile() returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user in ('authenticated','anon') and not public.is_host() then
+    if tg_op = 'INSERT' then
+      if new.role <> 'participant' or new.perms <> '{}' or new.auth_id is not null or new.claimed then
+        raise exception 'Only the host can assign roles, permissions or logins';
+      end if;
+    elsif tg_op = 'DELETE' then
+      if old.role <> 'participant' then raise exception 'Only the host can remove a staff member'; end if;
+    elsif new.role is distinct from old.role or new.perms is distinct from old.perms
+       or new.auth_id is distinct from old.auth_id or new.claimed is distinct from old.claimed then
+      raise exception 'Only the host can change roles, permissions or logins';
+    elsif old.role <> 'participant' and new.email is distinct from old.email then
+      raise exception 'Only the host can change the email of a staff member';
+    end if;
+  end if;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
+end $$;
+create trigger profiles_guard before insert or update or delete on profiles
+  for each row execute function public.guard_profile();
+
+-- A filed contention keeps its original text and evidence; history can only grow.
+create or replace function public.guard_contention() returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user in ('authenticated','anon') then
+    if row(new.submitted_by, new.target_iit, new.event_name, new.description, new.occurred_at, new.location, new.witness, new.evidence, new.integrity_hash, new.created_at)
+       is distinct from
+       row(old.submitted_by, old.target_iit, old.event_name, old.description, old.occurred_at, old.location, old.witness, old.evidence, old.integrity_hash, old.created_at) then
+      raise exception 'A filed contention cannot be rewritten; add a review note instead';
+    end if;
+    if (select coalesce(jsonb_agg(h.entry order by h.i), '[]') from jsonb_array_elements(new.history) with ordinality as h(entry, i)
+        where h.i <= jsonb_array_length(old.history)) <> old.history then
+      raise exception 'Contention history can only be added to';
+    end if;
+  end if;
+  return new;
+end $$;
+create trigger contentions_guard before update on contentions
+  for each row execute function public.guard_contention();
+
 -- ---------- Row Level Security ----------
 do $$ declare t text; begin
   foreach t in array array['clubs','profiles','invites','events','event_participants','att_sessions','attendance','meeting_points','locations','sos_alerts','travel_legs','tickets','contentions','announcements','lost_found','audit_logs']
@@ -261,7 +305,6 @@ create policy clubs_write on clubs for all using (is_host()) with check (is_host
 
 create policy profiles_read on profiles for select using (auth_id = auth.uid() or registered());
 create policy profiles_write on profiles for all using (has_perm('people')) with check (has_perm('people'));
-create policy profiles_self_update on profiles for update using (auth_id = auth.uid()) with check (auth_id = auth.uid() and role = (select role from profiles where auth_id = auth.uid()));
 
 create policy invites_host on invites for all using (has_perm('people')) with check (has_perm('people'));
 
@@ -278,6 +321,9 @@ create policy legs_write on travel_legs for all using (has_perm('travel')) with 
 
 create policy ann_read on announcements for select using (registered() and (club_id is null or club_id = my_club() or my_role() <> 'participant'));
 create policy ann_write on announcements for all using (has_perm('announce')) with check (has_perm('announce'));
+-- publishing a common point also posts an urgent notice to everyone
+create policy ann_meet_insert on announcements for insert
+  with check (has_perm('meeting_points') and created_by = me() and priority = 'urgent' and club_id is null);
 
 -- attendance sessions: readable by members (needed for personal history); only staff create/modify.
 -- NOTE: `code` is readable through the API by signed-in members. For stricter anti-proxy-attendance, move
@@ -307,7 +353,7 @@ create policy sos_update on sos_alerts for update using (is_host() or has_perm('
 
 -- contentions: reporter sees own; reviewers see all; originals are append-only (participants cannot update)
 create policy cont_read on contentions for select using (submitted_by = me() or has_perm('contentions'));
-create policy cont_insert on contentions for insert with check (submitted_by = me());
+create policy cont_insert on contentions for insert with check (submitted_by = me() and status = 'submitted');
 create policy cont_review on contentions for update using (has_perm('contentions')) with check (has_perm('contentions'));
 
 create policy lf_read on lost_found for select using (registered());

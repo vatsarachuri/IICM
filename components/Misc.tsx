@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { Bell, Bus, Check, Copy, Download, LogOut, Megaphone, MessageCircle, PackageSearch, Phone, Plus, RotateCcw, Search, Send, Upload, UserCog } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { cx, download, fmtDT, parseCSV, relTime, toCSV, uid } from '@/lib/utils';
+import { cx, download, fmtDT, parseCSV, relTime, sessionApplies, toCSV, uid, visibleAnnouncements } from '@/lib/utils';
 import { ensurePermission, showNotif } from '@/lib/notify';
 import type { LostFound, Perm, Profile, Role } from '@/lib/types';
 import { Avatar, Btn, Card, Chip, Empty, Field, Header, Input, Modal, Pills, Select, Textarea, Toggle } from './ui';
@@ -11,9 +11,9 @@ import { NAV, Screen } from './Shell';
 
 /* ------------------------------ More hub ------------------------------ */
 export function MoreHub({ go }: { go: (s: Screen) => void }) {
-  const { isStaff, isHost, db } = useStore();
+  const { me, isStaff, isHost, db } = useStore();
   const items = NAV.filter((n) => !n.main && (!n.staff || isStaff) && (!n.host || isHost));
-  const urgent = db.announcements.filter((a) => a.priority === 'urgent').length;
+  const urgent = me ? visibleAnnouncements(db.announcements, me).filter((a) => a.priority === 'urgent').length : 0;
   return (
     <div>
       <Header title="More" sub="Everything else in your contingent toolkit" />
@@ -36,7 +36,7 @@ export function Notices() {
   const me = meMaybe as Profile;
   const [open, setOpen] = useState(false);
   const [f, setF] = useState({ title: '', body: '', priority: 'normal', club: '' });
-  const list = [...db.announcements].filter((a) => !a.club_id || a.club_id === me.club_id || me.role !== 'participant').sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const list = visibleAnnouncements(db.announcements, me);
   const post = () => {
     upsert('announcements', { id: uid(), title: f.title.trim(), body: f.body.trim(), priority: f.priority as 'normal' | 'urgent', club_id: f.club || null, created_by: me.id, created_at: new Date().toISOString() });
     log('announcement.post', f.title); toast('Announcement published'); setOpen(false); setF({ title: '', body: '', priority: 'normal', club: '' });
@@ -173,17 +173,18 @@ export function People() {
       </div>
       {list.length > 120 && <p className="mt-3 text-center text-xs text-white/40">Showing 120 of {list.length} — refine your search.</p>}
 
-      <Modal open={!!sel} onClose={() => setEdit(null)} title={sel?.name}>{sel && <PersonEditor p={sel} isHost={isHost} onSave={(np) => { upsert('profiles', np); log('person.update', `${np.name} → ${np.role} [${np.perms.join(',')}]`); toast('Saved'); setEdit(null); }} />}</Modal>
-      <Modal open={imp} onClose={() => setImp(false)} title="Import roster" wide><ImportRoster onImport={async (rows) => { const out = await importRoster(rows); log('roster.import', `${rows.length} members`); return out; }} /></Modal>
+      <Modal open={!!sel} onClose={() => setEdit(null)} title={sel?.name}>{sel && <PersonEditor key={sel.id} p={sel} isHost={isHost} onSave={(np) => { upsert('profiles', np); log('person.update', `${np.name} → ${np.role} [${np.perms.join(',')}]`); toast('Saved'); setEdit(null); }} />}</Modal>
+      <Modal open={imp} onClose={() => setImp(false)} title="Import roster" wide><ImportRoster onImport={importRoster} /></Modal>
     </div>
   );
 }
 
 function PersonEditor({ p, isHost, onSave }: { p: Profile; isHost: boolean; onSave: (p: Profile) => void }) {
-  const { db, toast } = useStore();
+  const { me, db, toast } = useStore();
   const [f, setF] = useState<Profile>(p);
+  const digits = (p.phone ?? '').replace(/\D/g, '');
   const inv = db.invites.find((i) => i.profile_id === p.id);
-  const wa = inv ? `https://wa.me/${(p.phone ?? '').replace(/\D/g, '')}?text=${encodeURIComponent(`Hi ${p.name.split(' ')[0]}! Join the IIT Dharwad contingent app (ContingentOS). Your invite code: ${inv.code}`)}` : '';
+  const wa = inv ? `https://wa.me/${digits.length === 10 ? `91${digits}` : digits}?text=${encodeURIComponent(`Hi ${p.name.split(' ')[0]}! Join the IIT Dharwad contingent app (ContingentOS). Your invite code: ${inv.code}`)}` : '';
   return (
     <div className="space-y-3">
       {inv && (
@@ -202,13 +203,17 @@ function PersonEditor({ p, isHost, onSave }: { p: Profile; isHost: boolean; onSa
       </div>
       {isHost ? (
         <>
-          <Field label="Role"><Select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}><option value="participant">Participant</option><option value="club_coordinator">Club coordinator</option><option value="poc">POC</option><option value="host">Host</option></Select></Field>
+          <Field label="Role" hint={p.id === me?.id ? 'You cannot change your own role.' : undefined}><Select disabled={p.id === me?.id} value={f.role} onChange={(e) => {
+            const role = e.target.value as Role;
+            setF({ ...f, role, perms: role === 'club_coordinator' && !f.perms.includes('attendance') ? [...f.perms, 'attendance'] : f.perms });
+          }}><option value="participant">Participant</option><option value="club_coordinator">Club coordinator</option><option value="poc">POC</option><option value="host">Host</option></Select></Field>
           {f.role !== 'participant' && (
             <div className="space-y-2 rounded-2xl bg-white/[.05] p-3"><div className="flex items-center gap-2 text-sm font-semibold"><UserCog size={15} /> Permissions {f.role === 'host' && <span className="text-xs font-normal text-white/40">(host has all)</span>}</div>
               {PERMS.map((x) => (<div key={x.id} className="flex items-center justify-between text-sm"><span>{x.label}</span><Toggle on={f.perms.includes(x.id) || f.role === 'host'} onChange={(v) => setF({ ...f, perms: v ? [...f.perms, x.id] : f.perms.filter((y) => y !== x.id) })} /></div>))}</div>)}
         </>
       ) : <p className="text-xs text-white/40">Only the host can change roles and permissions.</p>}
-      <Btn className="w-full" size="lg" onClick={() => onSave(f)}>Save</Btn>
+      {/* permissions are checked on their own, so a demoted POC must lose them */}
+      <Btn className="w-full" size="lg" onClick={() => onSave(isHost && f.role === 'participant' ? { ...f, perms: [] } : f)}>Save</Btn>
     </div>
   );
 }
@@ -262,7 +267,8 @@ export function Me() {
   const [perm, setPerm] = useState<string>(typeof Notification !== 'undefined' ? Notification.permission : 'unsupported');
   const club = db.clubs.find((c) => c.id === me.club_id);
   const rows = db.attendance.filter((a) => a.user_id === me.id);
-  const pct = db.att_sessions.length ? Math.round((rows.filter((r) => r.status === 'present').length / db.att_sessions.length) * 100) : 0;
+  const expected = db.att_sessions.filter((s) => sessionApplies(s, me) || rows.some((r) => r.session_id === s.id));
+  const pct = expected.length ? Math.round((rows.filter((r) => r.status === 'present').length / expected.length) * 100) : 0;
   const eventsN = db.event_participants.filter((p) => p.user_id === me.id).length;
   const demoUsers = [db.profiles.find((p) => p.role === 'host'), db.profiles.find((p) => p.role === 'poc' && p.perms.includes('travel')), db.profiles.find((p) => p.role === 'poc' && p.perms.includes('contentions')), db.profiles.find((p) => p.role === 'club_coordinator' && p.club_id === db.clubs[1]?.id), db.profiles.find((p) => p.role === 'participant')].filter(Boolean) as Profile[];
 

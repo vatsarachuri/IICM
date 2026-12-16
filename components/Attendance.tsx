@@ -1,9 +1,9 @@
 'use client';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import { CheckCheck, Download, Lock, Plus, QrCode, RefreshCw, Search, Unlock } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { cx, countdown, download, fmtDT, randCode, toCSV, uid } from '@/lib/utils';
+import { cx, countdown, download, fmtDT, randCode, sessionApplies, toCSV, uid } from '@/lib/utils';
 import type { AttSession, AttStatus, Profile } from '@/lib/types';
 import { Avatar, Btn, Card, Chip, Empty, Field, Header, Input, Modal, Pills, Ring, Select } from './ui';
 
@@ -13,11 +13,17 @@ const ST: { id: AttStatus; label: string; color: string }[] = [
   { id: 'excused', label: 'E', color: '#8a8a8a' },
 ];
 
-export default function Attendance({ initialCode }: { initialCode?: string }) {
-  const { me: meMaybe, db, isHost, can, upsert, markAttendance, checkIn, log, toast } = useStore();
+export default function Attendance({ initialCode, onCodeUsed }: { initialCode?: string; onCodeUsed?: () => void }) {
+  const { me: meMaybe, db, isHost, can, upsert, upsertMany, markAttendance, checkIn, log, toast } = useStore();
   const me = meMaybe as Profile;
-  const staff = can('attendance') || me.role === 'club_coordinator';
-  const sessions = useMemo(() => [...db.att_sessions].sort((a, b) => b.created_at.localeCompare(a.created_at)), [db.att_sessions]);
+  const staff = can('attendance'); // the database only accepts writes from holders of this permission
+  const fullScope = isHost || me.role === 'poc';
+  const allSessions = useMemo(() => [...db.att_sessions].sort((a, b) => b.created_at.localeCompare(a.created_at)), [db.att_sessions]);
+  // other clubs' roll calls are none of a member's business (and must not count against them)
+  const sessions = useMemo(
+    () => allSessions.filter((s) => (staff && fullScope) || sessionApplies(s, me) || (!staff && db.attendance.some((a) => a.session_id === s.id && a.user_id === me.id))),
+    [allSessions, staff, fullScope, me, db.attendance],
+  );
   const [sid, setSid] = useState<string | null>(null);
   const [mode, setMode] = useState<'overall' | 'club'>('overall');
   const [club, setClub] = useState<string>('all');
@@ -28,17 +34,24 @@ export default function Attendance({ initialCode }: { initialCode?: string }) {
   const [, tick] = useState(0);
 
   useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i); }, []);
-  const fullScope = isHost || me.role === 'poc';
   const session: AttSession | undefined = sessions.find((s) => s.id === sid) ?? sessions.find((s) => s.open) ?? sessions[0];
+  const canManage = fullScope || (session?.scope === 'club' && session.club_id === me.club_id);
 
   // auto check-in from QR deep link
-  useEffect(() => { if (initialCode) { (async () => { const e = await checkIn(initialCode); if (e) toast(e, 'err'); else toast('Checked in — attendance marked'); setCode(''); })(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [initialCode]);
+  const usedCode = useRef<string>();
+  useEffect(() => {
+    if (!initialCode || usedCode.current === initialCode) return;
+    usedCode.current = initialCode;
+    onCodeUsed?.(); // or coming back to this screen would check in (and overwrite a correction) again
+    (async () => { const e = await checkIn(initialCode); if (e) toast(e, 'err'); else toast('Checked in — attendance marked'); setCode(''); })();
+    /* eslint-disable-next-line react-hooks/exhaustive-deps */
+  }, [initialCode]);
 
   const submit = async () => { setBusy(true); const e = await checkIn(code); setBusy(false); if (e) toast(e, 'err'); else { toast('Checked in — attendance marked'); setCode(''); } };
 
   // personal stats
   const myRows = db.attendance.filter((a) => a.user_id === me.id);
-  const myPct = db.att_sessions.length ? (myRows.filter((r) => r.status === 'present').length / db.att_sessions.length) * 100 : 0;
+  const myPct = sessions.length ? (myRows.filter((r) => r.status === 'present').length / sessions.length) * 100 : 0;
 
   const stats = useMemo(() => {
     const m = new Map<string, { p: number; t: number }>();
@@ -74,7 +87,11 @@ export default function Attendance({ initialCode }: { initialCode?: string }) {
   };
   const bulk = (status: AttStatus) => {
     if (!session) return;
-    visible.forEach((p) => { if (rowFor.get(p.id) !== status) markAttendance(session.id, p.id, status); });
+    const marked_at = new Date().toISOString();
+    upsertMany('attendance', visible.filter((p) => rowFor.get(p.id) !== status).map((p) => ({
+      id: db.attendance.find((a) => a.session_id === session.id && a.user_id === p.id)?.id ?? uid(),
+      session_id: session.id, user_id: p.id, status, method: 'manual' as const, marked_by: me.id, marked_at,
+    })));
     log('attendance.bulk', `${visible.length} → ${status} · ${session.title}`);
     toast(`Marked ${visible.length} as ${status}`);
   };
@@ -86,7 +103,12 @@ export default function Attendance({ initialCode }: { initialCode?: string }) {
   };
   const exportAll = () => {
     const rows: string[][] = [['Name', 'Club', ...sessions.map((s) => s.title), 'Present %']];
-    scoped.forEach((p) => rows.push([p.name, db.clubs.find((c) => c.id === p.club_id)?.name ?? '', ...sessions.map((s) => db.attendance.find((a) => a.session_id === s.id && a.user_id === p.id)?.status ?? '-'), String(Math.round(((stats.get(p.id)?.p ?? 0) / Math.max(1, sessions.length)) * 100))]));
+    scoped.forEach((p) => {
+      const expected = sessions.filter((s) => sessionApplies(s, p));
+      const cells = sessions.map((s) => db.attendance.find((a) => a.session_id === s.id && a.user_id === p.id)?.status ?? (sessionApplies(s, p) ? '-' : 'n/a'));
+      const present = expected.filter((s) => db.attendance.some((a) => a.session_id === s.id && a.user_id === p.id && a.status === 'present')).length;
+      rows.push([p.name, db.clubs.find((c) => c.id === p.club_id)?.name ?? '', ...cells, String(Math.round((present / Math.max(1, expected.length)) * 100))]);
+    });
     download('attendance-all-sessions.csv', toCSV(rows), 'text/csv');
   };
 
@@ -105,7 +127,7 @@ export default function Attendance({ initialCode }: { initialCode?: string }) {
         </Card>
         <Card className="flex items-center gap-5 p-5">
           <Ring value={myPct} size={96} from="#ff6a00" to="#ff8a1f" />
-          <div><div className="font-display text-lg font-semibold">Your attendance</div><div className="text-sm text-white/50">{myRows.filter((r) => r.status === 'present').length} of {db.att_sessions.length} roll calls</div></div>
+          <div><div className="font-display text-lg font-semibold">Your attendance</div><div className="text-sm text-white/50">{myRows.filter((r) => r.status === 'present').length} of {sessions.length} roll calls</div></div>
         </Card>
         <div className="space-y-2">
           {sessions.map((s) => { const r = myRows.find((x) => x.session_id === s.id); const st = ST.find((x) => x.id === r?.status); return (
@@ -141,17 +163,18 @@ export default function Attendance({ initialCode }: { initialCode?: string }) {
                 <Card className="p-5 text-center" glow={session.open ? 'lime' : undefined}>
                   {session.open ? (
                     <>
+                      {/* QR and code stay visible; only the session's managers may change them */}
                       <div className={cx('mx-auto w-fit rounded-3xl bg-white p-3', expired && 'opacity-30')}><QRCodeSVG value={url || session.code} size={190} level="M" bgColor="#ffffff" fgColor="#000000" /></div>
                       <div className="mt-4 font-mono text-4xl font-bold tracking-[.3em] text-neon-lime">{session.code}</div>
                       <div className="mt-1 text-xs text-white/50">{exp ? (expired ? 'Code expired — generate a new one' : `Expires in ${exp.m}m ${String(exp.s).padStart(2, '0')}s`) : 'No expiry'}</div>
-                      <div className="mt-4 flex gap-2">
+                      {canManage && <div className="mt-4 flex gap-2">
                         <Btn size="sm" variant="soft" className="flex-1" icon={<RefreshCw size={14} />} onClick={() => { upsert('att_sessions', { ...session, code: randCode(6), expires_at: new Date(Date.now() + 15 * 6e4).toISOString() }); log('attendance.newcode', session.title); }}>New code (15m)</Btn>
                         <Btn size="sm" variant="ghost" className="flex-1" icon={<Lock size={14} />} onClick={() => { upsert('att_sessions', { ...session, open: false }); log('attendance.close', session.title); }}>Close</Btn>
-                      </div>
+                      </div>}
                     </>
                   ) : (
                     <div className="py-6"><Lock className="mx-auto mb-3 text-white/40" size={34} /><div className="font-semibold">Session closed</div>
-                      <Btn size="sm" className="mt-3" variant="soft" icon={<Unlock size={14} />} onClick={() => upsert('att_sessions', { ...session, open: true, code: randCode(6), expires_at: new Date(Date.now() + 15 * 6e4).toISOString() })}>Reopen with new code</Btn></div>
+                      {canManage && <Btn size="sm" className="mt-3" variant="soft" icon={<Unlock size={14} />} onClick={() => upsert('att_sessions', { ...session, open: true, code: randCode(6), expires_at: new Date(Date.now() + 15 * 6e4).toISOString() })}>Reopen with new code</Btn>}</div>
                   )}
                 </Card>
                 <Card className="p-5">

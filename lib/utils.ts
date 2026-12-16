@@ -61,26 +61,60 @@ export function download(name: string, text: string, mime = 'text/plain') {
 export function toCSV(rows: (string | number | null | undefined)[][]) {
   return rows.map((r) => r.map((c) => `"${String(c ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
 }
+/** Comma- or tab-separated text, honouring "quoted, fields" and "" escapes. Blank lines are skipped. */
 export function parseCSV(text: string): string[][] {
-  return text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => l.split(/,|\t/).map((c) => c.trim().replace(/^"|"$/g, '')));
+  const src = text.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [], cell = '', quoted = false;
+  const endCell = () => { row.push(cell.trim()); cell = ''; };
+  const endRow = () => { endCell(); if (row.some(Boolean)) rows.push(row); row = []; };
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i];
+    if (quoted) {
+      if (c !== '"') cell += c;
+      else if (src[i + 1] === '"') { cell += '"'; i++; }
+      else quoted = false;
+    } else if (c === '"' && !cell.trim()) { quoted = true; cell = ''; }
+    else if (c === ',' || c === '\t') endCell();
+    else if (c === '\n') endRow();
+    else if (c !== '\r') cell += c;
+  }
+  endRow();
+  return rows;
 }
 
 const ics = (iso: string) => new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+const icsText = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 export function toICS(items: { id: string; title: string; start: string; end: string; where: string; desc: string }[]) {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//ContingentOS//EN'];
   items.forEach((e) => {
     lines.push('BEGIN:VEVENT', `UID:${e.id}@contingentos`, `DTSTAMP:${ics(new Date().toISOString())}`,
-      `DTSTART:${ics(e.start)}`, `DTEND:${ics(e.end)}`, `SUMMARY:${e.title}`, `LOCATION:${e.where}`,
-      `DESCRIPTION:${e.desc.replace(/\n/g, '\\n')}`, 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'END:VALARM', 'END:VEVENT');
+      `DTSTART:${ics(e.start)}`, `DTEND:${ics(e.end)}`, `SUMMARY:${icsText(e.title)}`, `LOCATION:${icsText(e.where)}`,
+      `DESCRIPTION:${icsText(e.desc)}`, 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:Reminder', 'END:VALARM', 'END:VEVENT');
   });
   lines.push('END:VCALENDAR');
   return lines.join('\r\n');
 }
 
-export async function sha256(text: string) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+export async function sha256(data: string | ArrayBuffer) {
+  const buf = await crypto.subtle.digest('SHA-256', typeof data === 'string' ? new TextEncoder().encode(data) : new Uint8Array(data));
   return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
+/** FileReader rather than file.arrayBuffer(), which older mobile browsers lack. */
+export const readBytes = (file: Blob) => new Promise<ArrayBuffer>((res, rej) => {
+  const r = new FileReader();
+  r.onload = () => res(r.result as ArrayBuffer); r.onerror = () => rej(r.error);
+  r.readAsArrayBuffer(file);
+});
+
+/** Club notices are for that club; staff see everything. Same rule as the ann_read policy. */
+export const visibleAnnouncements = <T extends { club_id: string | null; created_at: string }>(list: T[], me: { role: string; club_id: string | null }) =>
+  list.filter((a) => !a.club_id || a.club_id === me.club_id || me.role !== 'participant').sort((a, b) => b.created_at.localeCompare(a.created_at));
+
+/** Whether a roll call is one this member is expected at. */
+export const sessionApplies = (s: { scope: 'all' | 'club'; club_id: string | null }, p: { club_id: string | null }) =>
+  s.scope === 'all' || s.club_id === p.club_id;
+
 export const randCode = (n = 6) => {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   return Array.from({ length: n }, () => chars[Math.floor(Math.random() * chars.length)]).join('');

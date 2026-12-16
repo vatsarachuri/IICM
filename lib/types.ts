@@ -94,7 +94,7 @@ export interface Ticket {
 }
 
 export type ContentionStatus = 'submitted' | 'under_review' | 'verified' | 'escalated' | 'rejected' | 'closed';
-export interface StoredFile { name: string; path: string; type: string }
+export interface StoredFile { name: string; path: string; type: string; sha256?: string }
 export interface Contention {
   id: string;
   submitted_by: string;
