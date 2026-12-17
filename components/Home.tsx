@@ -59,7 +59,6 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
   const sessPct = expected.length ? (expected.filter((p) => present.has(p.id)).length / expected.length) * 100 : 0;
   const rollClubs = db.clubs.filter((c) => (fullScope || c.id === me.club_id) && (!lastSession || lastSession.scope === 'all' || lastSession.club_id === c.id));
   const pending = db.contentions.filter((c) => ['submitted', 'under_review'].includes(c.status)).length;
-  const sharing = db.locations.filter((l) => new Date(l.expires_at).getTime() > now).length;
   const sos = isHost || can('contentions') ? db.sos_alerts.filter((s) => !s.resolved) : [];
   const notices = visibleAnnouncements(db.announcements, me);
   const first = me.name.split(' ')[0];
@@ -132,7 +131,7 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
         {([
           ['schedule', 'My Schedule', <CalendarClock key="s" size={22} />, '#ff6a00', `${myEvents.length} events`],
           ['tickets', 'My Tickets', <Ticket key="t" size={22} />, '#ffa040', `${myLegs.length} journeys`],
-          ['map', 'Live Map', <MapPin key="m" size={22} />, '#ff8a1f', `${sharing} sharing`],
+          ['map', 'Live Map', <MapPin key="m" size={22} />, '#ff8a1f', 'Common points'],
           ['attendance', isStaff ? 'Attendance' : 'Check-in', <ClipboardCheck key="a" size={22} />, '#ff6a00', isStaff ? 'Manage' : 'Scan / code'],
         ] as [Screen, string, React.ReactNode, string, string][]).map(([id, label, icon, color, sub]) => (
           <button key={id} onClick={() => go(id)} className="tap lift glass group relative overflow-hidden rounded-3xl p-4 text-left">
@@ -175,7 +174,6 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
             <Stat label="Contingent" value={db.profiles.length} sub={`${db.profiles.filter((p) => p.claimed).length} joined`} color="#ff6a00" icon={<Users size={20} />} />
             <Stat label="Last roll call" value={`${Math.round(sessPct)}%`} sub={lastSession?.title ?? '—'} color="#ff6a00" icon={<ClipboardCheck size={20} />} />
             <Stat label="Contentions" value={pending} sub="awaiting review" color="#ff3b00" icon={<Gavel size={20} />} />
-            <Stat label="On map" value={sharing} sub="sharing location" color="#ff8a1f" icon={<MapPin size={20} />} />
           </div>
           <Card className="p-4">
             <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/45">Last roll call · by club</div>

@@ -36,83 +36,12 @@ const mount = (ui: React.ReactNode) => render(<StoreProvider><Probe /><Gate>{ui}
 /** A plain participant who is in Udghosh (club-1). */
 const MEMBER = 'u-41';
 
-let gps: ((p: { coords: { latitude: number; longitude: number; accuracy: number } }) => void) | null;
-let gpsErr: ((e: { code: number }) => void) | null;
 beforeEach(() => {
   localStorage.clear();
   window.history.replaceState({}, '', '/');
   window.scrollTo = () => {};
-  gps = null; gpsErr = null;
-  Object.defineProperty(navigator, 'geolocation', {
-    configurable: true,
-    value: {
-      watchPosition: (ok: typeof gps, bad: typeof gpsErr) => { gps = ok; gpsErr = bad; return 1; },
-      clearWatch: () => { gps = null; gpsErr = null; },
-      getCurrentPosition: () => {},
-    },
-  });
 });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); });
-
-const fix = (lat = 31.7) => act(() => gps?.({ coords: { latitude: lat, longitude: 76.9, accuracy: 10 } }));
-const shareToggle = () => screen.getByRole('switch', { name: 'Share location' });
-const myLoc = () => store.db.locations.find((l) => l.id === MEMBER);
-
-describe('live location', () => {
-  it('stops after the chosen duration instead of extending on every GPS update', () => {
-    vi.useFakeTimers();
-    seed(MEMBER);
-    mount(<Shell screen="map" go={() => {}}><MapScreen /></Shell>);
-    fireEvent.click(shareToggle());
-    fix();
-    const until = new Date(myLoc()!.expires_at).getTime();
-    act(() => { vi.advanceTimersByTime(3 * 36e5); });
-    fix(31.71);
-    expect(new Date(myLoc()!.expires_at).getTime()).toBe(until);
-    act(() => { vi.advanceTimersByTime(2 * 36e5); });
-    fix(31.72);
-    expect(gps).toBeNull();
-  });
-
-  it('keeps updating after the member leaves the map screen', () => {
-    vi.useFakeTimers();
-    seed(MEMBER);
-    function App({ onMap }: { onMap: boolean }) { return <Shell screen={onMap ? 'map' : 'home'} go={() => {}}>{onMap ? <MapScreen /> : <p>home</p>}</Shell>; }
-    const view = mount(<App onMap />);
-    fireEvent.click(shareToggle());
-    fix();
-    view.rerender(<StoreProvider><Probe /><Gate><App onMap={false} /></Gate></StoreProvider>);
-    act(() => { vi.advanceTimersByTime(20000); });
-    fix(31.99);
-    expect(myLoc()!.lat).toBe(31.99);
-  });
-
-  it('works again when sharing is switched off and straight back on', () => {
-    seed(MEMBER);
-    mount(<Shell screen="map" go={() => {}}><MapScreen /></Shell>);
-    fireEvent.click(shareToggle()); fix();
-    fireEvent.click(shareToggle());
-    expect(myLoc()).toBeUndefined();
-    fireEvent.click(shareToggle()); fix();
-    expect(myLoc()).toBeDefined();
-  });
-
-  it('survives a temporary GPS timeout', () => {
-    seed(MEMBER);
-    mount(<Shell screen="map" go={() => {}}><MapScreen /></Shell>);
-    fireEvent.click(shareToggle()); fix();
-    act(() => gpsErr?.({ code: 3 }));
-    expect(gps).not.toBeNull();
-  });
-
-  it('is removed on sign-out', () => {
-    seed(MEMBER);
-    mount(<Shell screen="map" go={() => {}}><MapScreen /></Shell>);
-    fireEvent.click(shareToggle()); fix();
-    act(() => store.signOut());
-    expect(myLoc()).toBeUndefined();
-  });
-});
 
 describe('forms do not crash on a cleared date', () => {
   it('saving an event with an empty start time', () => {

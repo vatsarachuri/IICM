@@ -8,12 +8,10 @@ import { uid } from './utils';
 export const LS_DB = 'contingentos.demo.db.v28';
 export const LS_ME = 'contingentos.demo.me.v28';
 const LS_CLOUD = 'contingentos.cloud.cache.v1'; // last data seen, for opening the app offline
-const LS_SHARE = 'contingentos.share.v1'; // set while THIS device is sharing its location
 
 export type ToastKind = 'ok' | 'err' | 'info';
 export interface ToastItem { id: number; msg: string; kind: ToastKind }
 export type Stage = 'loading' | 'signed_out' | 'need_invite' | 'in' | 'unreachable';
-type Share = { uid: string; until: number };
 
 /** Tables whose writers may insert and update alike, so one upsert on the natural key is safe. */
 const UPSERT: Partial<Record<TableName, { onConflict: string; ignoreDuplicates?: boolean }>> = {
@@ -57,11 +55,6 @@ interface Ctx {
   uploadFile: (bucket: 'tickets' | 'evidence' | 'lostfound', ownerId: string, file: File) => Promise<StoredFile>;
   fileUrl: (bucket: 'tickets' | 'evidence' | 'lostfound', path: string) => Promise<string>;
   importRoster: (rows: { name: string; email: string; phone: string; club: string; bus: string }[]) => Promise<{ name: string; code: string }[]>;
-  /** true while this device is sharing its location */
-  sharingHere: boolean;
-  gpsAccuracy: number | null;
-  startSharing: (hours: number) => void;
-  stopSharing: () => void;
 }
 
 const StoreCtx = createContext<Ctx | null>(null);
@@ -99,8 +92,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const dbRef = useRef(db);
   dbRef.current = db;
   const hydrated = useRef(false);
-  const [share, setShare] = useState<Share | null>(null);
-  const [gpsAccuracy, setAccuracy] = useState<number | null>(null);
   const loadedUid = useRef<string | null>(null);
   const writes = useRef<Promise<unknown>>(Promise.resolve());
   const channelRef = useRef<ReturnType<NonNullable<typeof supabase>['channel']> | null>(null);
@@ -205,7 +196,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, [loadAll, subscribe, unsubscribe, toast]);
 
   useEffect(() => {
-    setShare(readJson<Share>(LS_SHARE));
     if (!supabase) {
       // DEMO MODE
       let loaded: DB | null = null;
@@ -387,76 +377,14 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return null;
   }, [handleSession]);
 
-  // ---------- location sharing ----------
-  // Lives here rather than on the map screen, so it keeps running while the member uses the rest of the app.
-  const endShare = useCallback(() => {
-    localStorage.removeItem(LS_SHARE);
-    setShare(null);
-    setAccuracy(null);
-    const m = meRef.current;
-    if (m && dbRef.current.locations.some((l) => l.id === m.id)) remove('locations', m.id);
-  }, [remove]);
-
-  const startSharing = useCallback((hours: number) => {
-    const m = meRef.current;
-    if (!m) return;
-    if (!('geolocation' in navigator)) { toast('GPS unavailable on this device/browser', 'err'); return; }
-    const next = { uid: m.id, until: Date.now() + hours * 36e5 };
-    localStorage.setItem(LS_SHARE, JSON.stringify(next));
-    setShare(next);
-    toast(`Sharing live GPS for ${hours}h — only the contingent can see you`);
-  }, [toast]);
-
-  const myId = me?.id;
-  const sharingHere = !!share && share.uid === myId;
-  useEffect(() => {
-    if (stage !== 'in' || !myId || !share || share.uid !== myId) return;
-    if (share.until <= Date.now()) { endShare(); return; }
-    if (!('geolocation' in navigator)) return;
-    let lastSent = 0, warned = false;
-    const watch = navigator.geolocation.watchPosition(
-      (pos) => {
-        if (Date.now() >= share.until) { endShare(); return; }
-        setAccuracy(Math.round(pos.coords.accuracy));
-        if (Date.now() - lastSent < 15000) return;
-        lastSent = Date.now();
-        // the expiry is fixed when sharing starts; later fixes must not push it back
-        upsert('locations', { id: myId, lat: pos.coords.latitude, lng: pos.coords.longitude, updated_at: new Date().toISOString(), expires_at: new Date(share.until).toISOString() });
-      },
-      (err) => {
-        if (err.code === 1) { endShare(); toast('Location permission denied — enable GPS to share', 'err'); }
-        else if (!warned && !lastSent) { warned = true; toast('Waiting for a GPS signal — try moving to an open area', 'info'); }
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
-    );
-    const stopAt = setTimeout(endShare, share.until - Date.now());
-    return () => { navigator.geolocation.clearWatch(watch); clearTimeout(stopAt); };
-  }, [stage, myId, share, upsert, endShare, toast]);
-
-  // keep the screen awake while sharing — web apps can't track location once the screen locks or the app is closed
-  useEffect(() => {
-    if (!sharingHere || !('wakeLock' in navigator)) return;
-    type Lock = { release: () => Promise<void> };
-    let lock: Lock | null = null;
-    const wl = (navigator as unknown as { wakeLock: { request: (t: 'screen') => Promise<Lock> } }).wakeLock;
-    const get = async () => { try { lock = await wl.request('screen'); } catch { /* denied or unsupported */ } };
-    get();
-    const vis = () => { if (document.visibilityState === 'visible') get(); };
-    document.addEventListener('visibilitychange', vis);
-    return () => { document.removeEventListener('visibilitychange', vis); lock?.release().catch(() => {}); };
-  }, [sharingHere]);
-
   const signOut = useCallback(() => {
-    endShare(); // a signed-out member must not stay on the map
     const sb = supabase;
     if (sb) { writes.current.then(() => sb.auth.signOut()).then(() => handleSession(null)); return; }
     localStorage.removeItem(LS_ME); setMeId(null); setStage('signed_out');
-  }, [endShare, handleSession]);
+  }, [handleSession]);
 
   const resetDemo = useCallback(() => {
     if (isCloud) return;
-    localStorage.removeItem(LS_SHARE);
-    setShare(null);
     const s = buildSeed();
     setDb(s.db);
     toast('Demo data reset', 'info');
@@ -511,7 +439,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const value: Ctx = {
     db, me, stage, cloud: isCloud, isHost, isStaff, can, upsert, upsertMany, remove, log, toasts, toast,
     markAttendance, checkIn, demoLogin, loginWithInvite, sendMagicLink, claimInvite, signOut, resetDemo,
-    uploadFile, fileUrl, importRoster, sharingHere, gpsAccuracy, startSharing, stopSharing: endShare,
+    uploadFile, fileUrl, importRoster,
   };
   return <StoreCtx.Provider value={value}>{children}</StoreCtx.Provider>;
 }

@@ -82,9 +82,3 @@ select cron.schedule('contingentos-purge-locations', '*/15 * * * *', $$ select p
 -- ---------- scale: live locations are polled by the client, not pushed over realtime ----------
 -- (165 phones x 165 listeners would exceed Supabase realtime message limits)
 alter publication supabase_realtime drop table locations;
-create index if not exists locations_expires_idx on locations (expires_at);
-
--- ---------- locations: members upload only; host/POC read everyone (cuts egress ~95%) ----------
-drop policy if exists loc_read on locations;
-create policy loc_read on locations for select
-  using (registered() and expires_at > now() and (id = me() or my_role() in ('host','poc')));
