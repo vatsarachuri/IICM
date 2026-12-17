@@ -5,6 +5,7 @@ import { CheckCheck, Download, Lock, Plus, QrCode, RefreshCw, Search, Unlock } f
 import { useStore } from '@/lib/store';
 import { cx, countdown, download, fmtDT, randCode, sessionApplies, toCSV, uid } from '@/lib/utils';
 import type { AttSession, AttStatus, Profile } from '@/lib/types';
+import ScanButton from './QRScanner';
 import { Avatar, Btn, Card, Chip, Empty, Field, Header, Input, Modal, Pills, Ring, Select } from './ui';
 
 const ST: { id: AttStatus; label: string; color: string }[] = [
@@ -123,6 +124,7 @@ export default function Attendance({ initialCode, onCodeUsed }: { initialCode?: 
             <Input value={code} maxLength={8} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && submit()} placeholder="ABC123" className="text-center font-mono text-2xl tracking-[.4em]" />
           </div>
           <Btn variant="lime" size="lg" className="mt-3 w-full" disabled={busy || code.length < 4} onClick={submit} icon={<CheckCheck size={18} />}>Mark me present</Btn>
+          <ScanButton className="mt-2 w-full" size="lg" />
           <p className="mt-3 text-xs text-white/40">Tip: scanning the QR with your phone camera opens this page and checks you in automatically.</p>
         </Card>
         <Card className="flex items-center gap-5 p-5">

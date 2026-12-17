@@ -7,6 +7,7 @@ import { useStore } from '@/lib/store';
 import type { Profile } from '@/lib/types';
 import { countdown, fmtDT, fmtTime, fmtDate, isMoment, relTime, sessionApplies, visibleAnnouncements } from '@/lib/utils';
 import { Avatar, Btn, Card, Chip, Input, Ring, Stat } from './ui';
+import ScanButton from './QRScanner';
 import type { Screen } from './Shell';
 
 function Digits({ to, done }: { to: string; done: string }) {
@@ -149,6 +150,7 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
           <Input placeholder="6-letter code" value={code} maxLength={8} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && submit()} className="font-mono text-lg tracking-[.35em]" />
           <Btn variant="lime" disabled={busy || code.length < 4} onClick={submit}>Check in</Btn>
         </div>
+        <ScanButton className="mt-2 w-full" />
         <p className="mt-2 text-xs text-white/40">Or scan the QR your POC shows with your phone camera — it opens this app and checks you in.</p>
       </Card>
 

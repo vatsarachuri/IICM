@@ -1,5 +1,5 @@
 // ContingentOS service worker: offline shell cache + notification display + web-push receiver.
-const CACHE = 'contingentos-v1';
+const CACHE = 'contingentos-v2';
 const SHELL = ['/', '/manifest.webmanifest', '/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -34,5 +34,6 @@ self.addEventListener('push', (e) => {
 });
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({ type: 'window' }).then((cs) => (cs[0] ? cs[0].focus() : self.clients.openWindow('/'))));
+  const url = (e.notification.data && e.notification.data.url) || '/';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => { if (cs[0]) { cs[0].navigate(url).catch(() => {}); return cs[0].focus(); } return self.clients.openWindow(url); }));
 });

@@ -11,6 +11,7 @@ export default function Login() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  const [useEmail, setUseEmail] = useState(false);
 
   const quick = useMemo(() => {
     const host = db.profiles.find((p) => p.role === 'host');
@@ -68,7 +69,7 @@ export default function Login() {
           </div>
         )}
 
-        {cloud && stage === 'signed_out' && (
+        {cloud && stage === 'signed_out' && useEmail && (
           <div className="space-y-3">
             <div className="font-display text-lg font-semibold">Sign in</div>
             {sent ? (
@@ -79,10 +80,11 @@ export default function Login() {
                 <Btn className="w-full" disabled={busy || !email.includes('@')} onClick={submitEmail} icon={<Mail size={16} />}>Email me a login link</Btn>
               </>
             )}
+            <button onClick={() => setUseEmail(false)} className="text-xs text-white/40 underline">Use invite code only</button>
           </div>
         )}
 
-        {((cloud && stage === 'need_invite') || !cloud) && stage !== 'loading' && (
+        {((cloud && (stage === 'need_invite' || (stage === 'signed_out' && !useEmail))) || !cloud) && stage !== 'loading' && (
           <div className="space-y-3">
             <div className="font-display text-lg font-semibold">{cloud ? 'Enter your invite code' : 'Join with invite code'}</div>
             <div className="flex gap-2">
@@ -90,7 +92,8 @@ export default function Login() {
               <Btn onClick={submitCode} disabled={busy || code.length < 3} icon={<ArrowRight size={18} />} aria-label="Continue" />
             </div>
             {err && <p className="text-sm text-neon-red">{err}</p>}
-            {cloud && <button onClick={signOut} className="text-xs text-white/40 underline">Use a different email</button>}
+            {cloud && stage === 'signed_out' && <button onClick={() => setUseEmail(true)} className="text-xs text-white/40 underline">Sign in with email instead</button>}
+            {cloud && stage === 'need_invite' && <button onClick={signOut} className="text-xs text-white/40 underline">Start over</button>}
           </div>
         )}
       </Card>

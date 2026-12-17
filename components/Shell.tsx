@@ -7,7 +7,8 @@ import {
 import { useStore } from '@/lib/store';
 import { cx, fmtDT, isMoment, relTime, visibleAnnouncements } from '@/lib/utils';
 import { firedMap, markFired, mutedMap, remindersFor, showNotif } from '@/lib/notify';
-import { Avatar, Chip, Modal } from './ui';
+import { Avatar, Btn, Chip, Modal } from './ui';
+import { enablePush, pushEnabled, pushSupported, isIOSBrowserTab } from '@/lib/push';
 
 export type Screen = 'home' | 'schedule' | 'map' | 'tickets' | 'more' | 'attendance' | 'contentions' | 'notices' | 'lostfound' | 'contacts' | 'people' | 'audit' | 'me';
 
@@ -149,6 +150,7 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
       </div>
 
       <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-5 lg:px-8 lg:pb-16 lg:pt-8">
+        <PushPrompt />
         <div key={screen} className="animate-slideUp">{children}</div>
       </main>
 
@@ -194,6 +196,27 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
         </div>
       </Modal>
       <ToastHost />
+    </div>
+  );
+}
+
+function PushPrompt() {
+  const { me, cloud, toast } = useStore();
+  const [state, setState] = useState<'hidden' | 'ask' | 'ios'>('hidden');
+  useEffect(() => {
+    if (!cloud || !me) return;
+    (async () => {
+      if (isIOSBrowserTab()) { setState('ios'); return; }
+      if (!pushSupported()) return;
+      if (await pushEnabled()) { enablePush(me.id); return; } // refresh subscription silently
+      if (Notification.permission !== 'denied') setState('ask');
+    })();
+  }, [cloud, me]);
+  if (state === 'hidden' || !me) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border border-[#ff6a00] bg-[#ff6a00]/10 p-3">
+      <div className="text-sm"><b className="uppercase">{state === 'ios' ? 'Install to get alerts' : 'Turn on alerts'}</b><br /><span className="text-white/60">{state === 'ios' ? 'Safari → Share → Add to Home Screen, then open it from there.' : 'Reporting reminders, urgent notices, common points and SOS — even when the app is closed.'}</span></div>
+      {state === 'ask' && <Btn size="sm" onClick={async () => { const e = await enablePush(me.id); if (e) toast(e, 'err'); else { toast('Alerts on'); setState('hidden'); } }}>Enable</Btn>}
     </div>
   );
 }

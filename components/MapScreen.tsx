@@ -176,7 +176,7 @@ export default function MapScreen() {
             {!sharing && (
               <div className="mt-3"><Field label="Auto-stop after"><Select value={dur} onChange={(e) => setDur(Number(e.target.value))}>{DURATIONS.map((d) => <option key={d.h} value={d.h}>{d.l}</option>)}</Select></Field></div>
             )}
-            <p className="mt-3 text-[11px] leading-relaxed text-white/35">Opt-in only. Sharing auto-expires, and only signed-in contingent members can see it.</p>
+            <p className="mt-3 text-[11px] leading-relaxed text-white/35">Opt-in only; auto-expires. Phones pause location when the app is closed — keep it open (the screen stays awake while you share).</p>
           </Card>
 
           {/* host: add common point */}

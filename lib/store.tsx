@@ -139,6 +139,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .on('postgres_changes', { event: '*', schema: 'public' }, (payload) => {
         const t = payload.table as TableName;
         if (!TABLES.includes(t)) return;
+        if (t === 'locations') return; // locations are polled, not pushed: 165 phones x 165 listeners would flood realtime
         setDb((prev) => {
           const list = prev[t] as { id: string }[];
           if (payload.eventType === 'DELETE') {
@@ -151,6 +152,29 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       .subscribe();
     channelRef.current = ch;
   }, []);
+
+  // Live locations: poll every 15s while the app is visible (one cheap read per phone) instead of realtime fan-out.
+  useEffect(() => {
+    if (!supabase || stage !== 'in') return;
+    let stop = false;
+    const pull = async () => {
+      // only while the map is open: keeps free-tier egress tiny
+      const role = meRef.current?.role;
+      if (role !== 'host' && role !== 'poc') return; // members only upload their own position; staff read everyone
+      if (document.visibilityState !== 'visible' || !window.location.hash.startsWith('#map')) return;
+      try {
+        const { data, error } = await supabase!.from('locations').select('id,lat,lng,updated_at,expires_at').gt('expires_at', new Date().toISOString()).limit(1000);
+        if (error) throw error;
+        if (!stop) setDb((prev) => ({ ...prev, locations: data as DB['locations'] }));
+      } catch { /* offline: keep the last known positions */ }
+    };
+    const iv = setInterval(pull, 20000);
+    window.addEventListener('hashchange', pull);
+    pull();
+    const vis = () => { if (document.visibilityState === 'visible') pull(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { stop = true; clearInterval(iv); document.removeEventListener('visibilitychange', vis); window.removeEventListener('hashchange', pull); };
+  }, [stage]);
 
   const handleSession = useCallback(async (uidStr: string | null) => {
     if (!supabase) return;
@@ -350,11 +374,18 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
 
   const claimInvite = useCallback(async (code: string) => {
     if (!supabase) return 'Cloud not configured.';
+    // Code-only login: reuse the session, or create an anonymous one, then claim the invite.
+    let { data: { session } } = await supabase.auth.getSession();
+    if (!session) {
+      const { data, error: e1 } = await supabase.auth.signInAnonymously();
+      if (e1) return e1.message;
+      session = data.session;
+    }
     const { error } = await supabase.rpc('claim_invite', { p_code: code.trim().toUpperCase() });
     if (error) return error.message;
-    await handleSession(authUid);
+    await handleSession(session!.user.id);
     return null;
-  }, [authUid, handleSession]);
+  }, [handleSession]);
 
   // ---------- location sharing ----------
   // Lives here rather than on the map screen, so it keeps running while the member uses the rest of the app.
@@ -401,6 +432,19 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     const stopAt = setTimeout(endShare, share.until - Date.now());
     return () => { navigator.geolocation.clearWatch(watch); clearTimeout(stopAt); };
   }, [stage, myId, share, upsert, endShare, toast]);
+
+  // keep the screen awake while sharing — web apps can't track location once the screen locks or the app is closed
+  useEffect(() => {
+    if (!sharingHere || !('wakeLock' in navigator)) return;
+    type Lock = { release: () => Promise<void> };
+    let lock: Lock | null = null;
+    const wl = (navigator as unknown as { wakeLock: { request: (t: 'screen') => Promise<Lock> } }).wakeLock;
+    const get = async () => { try { lock = await wl.request('screen'); } catch { /* denied or unsupported */ } };
+    get();
+    const vis = () => { if (document.visibilityState === 'visible') get(); };
+    document.addEventListener('visibilitychange', vis);
+    return () => { document.removeEventListener('visibilitychange', vis); lock?.release().catch(() => {}); };
+  }, [sharingHere]);
 
   const signOut = useCallback(() => {
     endShare(); // a signed-out member must not stay on the map
