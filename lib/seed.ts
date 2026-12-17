@@ -585,20 +585,7 @@ export function buildSeed(): { db: DB; hostId: string } {
   db.meeting_points = [
     { id: 'mp1', name: 'Delhi · Kashmere Gate ISBT, Gate 2', description: 'All four buses depart from here. Gather by the Himachal Roadways counter.', lat: 28.6677, lng: 77.2283, city: 'delhi', deadline: at(22, 19, 0), created_by: hostId, created_at: at(12, 9, 0) },
   ];
-  const share: { city: string; lat: number; lng: number; n: number }[] = [
-    { city: 'delhi', lat: 28.6428, lng: 77.2194, n: 14 },
-    { city: 'gaya', lat: 24.7984, lng: 84.9992, n: 8 },
-    { city: 'mandi', lat: 31.7088, lng: 76.9318, n: 12 },
-    { city: 'kharagpur', lat: 22.3394, lng: 87.3207, n: 6 },
-  ];
-  let si = 1;
-  share.forEach((s) => {
-    for (let k = 0; k < s.n; k++) {
-      const p = db.profiles[(si * 3) % db.profiles.length]; si += 2;
-      if (db.locations.find((l) => l.id === p.id) || p.id === hostId) continue;
-      db.locations.push({ id: p.id, lat: s.lat + (rnd() - 0.5) * 0.07, lng: s.lng + (rnd() - 0.5) * 0.07, updated_at: new Date().toISOString(), expires_at: new Date(Date.now() + 864e5 * 30).toISOString() });
-    }
-  });
+  // live locations start empty (real GPS shares only)
 
   // ---------- notices & misc ----------
   db.announcements = [

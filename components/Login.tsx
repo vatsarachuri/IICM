@@ -93,24 +93,6 @@ export default function Login() {
             {cloud && <button onClick={signOut} className="text-xs text-white/40 underline">Use a different email</button>}
           </div>
         )}
-
-        {!cloud && stage !== 'loading' && (
-          <div className="mt-5 border-t border-white/10 pt-4">
-            <div className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-neon-amber"><KeyRound size={13} /> Demo mode · jump in as</div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {quick.map((q) => (
-                <button key={q.label} onClick={() => demoLogin(q.p!.id)} className="tap lift flex items-center gap-2.5 rounded-2xl bg-white/[.06] p-2.5 text-left">
-                  <Avatar name={q.p!.name} hue={q.p!.avatar_hue} size={34} ring={q.color} />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold">{q.p!.name}</div>
-                    <div className="flex items-center gap-1 text-[11px]" style={{ color: q.color }}>{q.icon}{q.label}</div>
-                  </div>
-                </button>
-              ))}
-            </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-white/35">Demo data lives only in this browser. Try attendance code MND26Z as a participant. Add Supabase keys to go live — see README.</p>
-          </div>
-        )}
       </Card>
     </main>
   );
