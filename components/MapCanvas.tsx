@@ -37,8 +37,9 @@ export default function MapCanvas({ pins, points, fly, pickMode, picked, onPick 
     ptLayer.current = L.layerGroup().addTo(m);
     m.on('click', (e: Leaflet.LeafletMouseEvent) => { if (pickRef.current.pickMode) pickRef.current.onPick(e.latlng.lat, e.latlng.lng); });
     map.current = m;
-    setTimeout(() => m.invalidateSize(), 200);
-    return () => { m.remove(); map.current = null; };
+    const resize = setTimeout(() => m.invalidateSize(), 200);
+    // leaving the screen mid-resize or mid-flight must not touch a removed map
+    return () => { clearTimeout(resize); m.stop(); m.remove(); map.current = null; };
   }, [L]);
 
   // member pins

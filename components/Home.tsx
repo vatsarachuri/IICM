@@ -5,14 +5,15 @@ import {
 } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import type { Profile } from '@/lib/types';
-import { countdown, fmtDT, fmtTime, fmtDate, relTime } from '@/lib/utils';
+import { countdown, fmtDT, fmtTime, fmtDate, isMoment, relTime, sessionApplies, visibleAnnouncements } from '@/lib/utils';
 import { Avatar, Btn, Card, Chip, Input, Ring, Stat } from './ui';
 import type { Screen } from './Shell';
 
-function Digits({ to }: { to: string }) {
+function Digits({ to, done }: { to: string; done: string }) {
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   const c = countdown(to, now);
+  if (c.past) return <div className="rounded-2xl bg-black/30 px-3 py-3 text-center font-display text-2xl font-bold uppercase text-[#ff6a00]">{done}</div>;
   const cells: [number, string][] = [[c.d, 'days'], [c.h, 'hrs'], [c.m, 'min'], [c.s, 'sec']];
   return (
     <div className="flex gap-2">
@@ -27,7 +28,7 @@ function Digits({ to }: { to: string }) {
 }
 
 export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
-  const { me: meMaybe, db, isStaff, checkIn, toast } = useStore();
+  const { me: meMaybe, db, isStaff, isHost, can, checkIn, toast } = useStore();
   const me = meMaybe as Profile; // page.tsx only renders screens when signed in
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
@@ -48,12 +49,18 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
   const myTicket = nextLeg ? db.tickets.find((t) => t.leg_id === nextLeg.id && t.user_id === me.id) : null;
 
   // command-centre numbers
-  const lastSession = [...db.att_sessions].sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
+  // coordinators only receive their own club's attendance rows, so only measure what they can see
+  const fullScope = isHost || me.role === 'poc';
+  const lastSession = [...db.att_sessions].filter((s) => fullScope || sessionApplies(s, me)).sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
   const sessRows = lastSession ? db.attendance.filter((a) => a.session_id === lastSession.id) : [];
-  const sessPct = sessRows.length ? (sessRows.filter((r) => r.status === 'present').length / db.profiles.length) * 100 : 0;
+  const expected = lastSession ? db.profiles.filter((p) => sessionApplies(lastSession, p) && (fullScope || p.club_id === me.club_id)) : [];
+  const present = new Set(sessRows.filter((r) => r.status === 'present').map((r) => r.user_id));
+  const sessPct = expected.length ? (expected.filter((p) => present.has(p.id)).length / expected.length) * 100 : 0;
+  const rollClubs = db.clubs.filter((c) => (fullScope || c.id === me.club_id) && (!lastSession || lastSession.scope === 'all' || lastSession.club_id === c.id));
   const pending = db.contentions.filter((c) => ['submitted', 'under_review'].includes(c.status)).length;
   const sharing = db.locations.filter((l) => new Date(l.expires_at).getTime() > now).length;
-  const sos = db.sos_alerts.filter((s) => !s.resolved);
+  const sos = isHost || can('contentions') ? db.sos_alerts.filter((s) => !s.resolved) : [];
+  const notices = visibleAnnouncements(db.announcements, me);
   const first = me.name.split(' ')[0];
   const hour = new Date().getHours();
   const greet = hour < 5 ? 'Late night' : hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
@@ -81,7 +88,7 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
         <div className="lg:hidden"><Avatar name={me.name} hue={me.avatar_hue} size={64} ring="#ff6a00" /></div>
       </div>
 
-      {sos.length > 0 && isStaff && (
+      {sos.length > 0 && (
         <button onClick={() => go('map')} className="tap flex w-full items-center gap-3 rounded-3xl border border-neon-red/50 bg-neon-red/15 p-4 text-left">
           <span className="grid h-11 w-11 animate-pulse place-items-center rounded-2xl bg-neon-red"><AlertTriangle size={22} /></span>
           <span className="flex-1"><b>{sos.length} active SOS alert{sos.length > 1 ? 's' : ''}</b><br /><span className="text-sm text-white/60">{db.profiles.find((p) => p.id === sos[0].user_id)?.name} · {relTime(sos[0].created_at)}</span></span>
@@ -103,15 +110,15 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
                 <span className="inline-flex items-center gap-1"><CalendarClock size={14} />{fmtDate(next.start_time)} · {fmtTime(next.start_time)}</span>
                 <span className="inline-flex items-center gap-1"><MapPin size={14} />{next.venue}</span>
               </p>
-              <div className="mt-4 rounded-2xl bg-neon-amber/10 px-3 py-2 text-sm text-neon-amber">Report by <b>{fmtTime(next.reporting_time)}</b> · {relTime(next.reporting_time)}</div>
-              <div className="mt-4"><Digits to={next.start_time} /></div>
+              <div className="mt-4 rounded-2xl bg-neon-amber/10 px-3 py-2 text-sm text-neon-amber">{isMoment(next) ? 'At' : 'Report by'} <b>{fmtTime(next.reporting_time)}</b> · {relTime(next.reporting_time)}</div>
+              <div className="mt-4"><Digits to={next.start_time} done="Happening now" /></div>
             </>
           ) : nextLeg ? (
             <>
               <Chip color="#ff8a1f" solid>NEXT JOURNEY</Chip>
               <h2 className="mt-3 font-display text-2xl font-bold">{nextLeg.label}</h2>
               <p className="mt-1 text-sm text-white/60">Departs {fmtDT(nextLeg.departure)}</p>
-              <div className="mt-4"><Digits to={nextLeg.departure} /></div>
+              <div className="mt-4"><Digits to={nextLeg.departure} done="Departed" /></div>
             </>
           ) : (
             <div className="py-4 text-center text-white/60">No upcoming events. Enjoy! </div>
@@ -171,7 +178,7 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
           <Card className="p-4">
             <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-white/45">Last roll call · by club</div>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 md:grid-cols-7">
-              {db.clubs.map((c) => {
+              {rollClubs.map((c) => {
                 const members = db.profiles.filter((p) => p.club_id === c.id);
                 const pres = lastSession ? members.filter((m) => sessRows.find((r) => r.user_id === m.id && r.status === 'present')).length : 0;
                 const pct = members.length ? (pres / members.length) * 100 : 0;
@@ -194,7 +201,7 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
           <div className="flex items-center gap-2 font-display text-xl font-bold"><Megaphone size={20} className="text-neon-blue" /> Announcements</div>
           <button onClick={() => go('notices')} className="text-xs font-semibold text-white/50 hover:text-white">See all</button>
         </div>
-        {[...db.announcements].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 2).map((a) => (
+        {notices.slice(0, 2).map((a) => (
           <Card key={a.id} className={`p-4 ${a.priority === 'urgent' ? 'border-neon-red/40' : ''}`}>
             <div className="flex items-center gap-2 font-semibold">{a.priority === 'urgent' && <Chip color="#ff3b00" solid><Bell size={10} />URGENT</Chip>}{a.title}</div>
             <p className="mt-1 text-sm text-white/55">{a.body}</p>

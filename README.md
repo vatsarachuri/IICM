@@ -5,21 +5,27 @@ host-set common points, overall & club-wise attendance (QR/code), evidence-backe
 lost & found, SOS, roster/roles/audit log.
 
 **Stack:** Next.js 14 (App Router) · TypeScript · Tailwind · Supabase (Auth, Postgres+RLS, Realtime, Storage) ·
-Leaflet + OpenStreetMap/CARTO dark tiles (no API key, no billing) · PWA (installable, offline shell).
+Leaflet + OpenStreetMap tiles (no API key, no billing) · PWA (installable, offline shell).
 
 ## 1. Run it now (demo mode — no backend)
 ```bash
 npm install
 npm run dev        # http://localhost:3000
 ```
-With no env vars the app runs on seeded demo data stored in the browser (165 members across your 7 clubs,
+With no env vars the app runs on seeded demo data stored in the browser (165 members across your 8 clubs,
 illustrative events/trains). Pick a persona on the login screen. Attendance demo code: `MND26Z`.
 All demo names, dates, train numbers and venues are **placeholders** — replace with the real IICM 9.0 data.
+
+### Tests
+```bash
+npm test           # app logic, screens, and supabase/schema.sql run in an in-process Postgres (PGlite)
+```
+The database tests use stand-ins for Supabase's `auth` and `storage`; they do not replace a run against a real project.
 
 ## 2. Go live (Supabase)
 1. Create a project at supabase.com.
 2. SQL Editor → paste `supabase/schema.sql` → Run. Then run the **BOOTSTRAP THE HOST** block at the bottom of that
-   file (put your own email; it also inserts the 7 clubs).
+   file (put your own email; it also inserts the 8 clubs).
 3. Authentication → URL Configuration → add your site URL (and `http://localhost:3000`) as redirect URLs.
 4. `cp .env.example .env.local` and fill `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    (Project Settings → API). **Never** put the service-role key in the frontend.
@@ -67,6 +73,10 @@ For one trip: Free tiers are fine for the pilot; switch Supabase to Pro for the 
 - Location rows self-expire (`expires_at`) and are visible only to signed-in members; GPS accuracy on iOS PWAs is
   foreground-only.
 - Expense tracker and per-club chat from the plan are not built yet.
+- Web Push also needs a `push_subscriptions` table and a subscribe step; neither exists yet.
+- There is no offline write queue: offline you can read saved data, but changes made offline are not sent later.
+- Map tiles are not cached for offline use.
+- Next.js 14 has open security advisories that are only fixed in Next 16 (`npm audit`).
 
 ## Structure
 ```

@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { Bell, BellOff, CalendarDays, CalendarPlus, Check, Clock, MapPin, Pencil, Plus, Search, Trash2, UserCheck, Users } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { cx, dayKey, download, fmtDate, fmtDT, fmtTime, relTime, toICS, toLocalInput, uid } from '@/lib/utils';
+import { cx, dayKey, download, fmtDate, fmtDT, fmtTime, isMoment, relTime, toICS, toLocalInput, uid } from '@/lib/utils';
 import { mutedMap, remindersFor, toggleMuted } from '@/lib/notify';
 import type { EventT, Profile } from '@/lib/types';
 import { Avatar, Btn, Card, Chip, Empty, Field, Header, Input, Modal, Pills, Select, Textarea } from './ui';
@@ -81,7 +81,7 @@ export default function Schedule() {
                 <div key={e.id} className="flex gap-3">
                   <div className="w-14 shrink-0 pt-4 text-right">
                     <div className="font-display text-sm font-bold">{fmtTime(e.start_time).replace(' ', ' ')}</div>
-                    <div className="text-[10px] text-white/35">{fmtTime(e.end_time)}</div>
+                    {!isMoment(e) && <div className="text-[10px] text-white/35">{fmtTime(e.end_time)}</div>}
                   </div>
                   <button onClick={() => setSel(e.id)} className={cx('tap lift glass relative flex-1 overflow-hidden rounded-3xl p-4 text-left', past && 'opacity-50')}>
                     <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: c }} />
@@ -95,7 +95,7 @@ export default function Schedule() {
                         <div className="font-display text-lg font-semibold leading-snug">{e.title}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-white/55">
                           <span className="inline-flex items-center gap-1"><MapPin size={12} />{e.venue}</span>
-                          <span className="inline-flex items-center gap-1 text-neon-amber"><Clock size={12} />Report {fmtTime(e.reporting_time)}</span>
+                          <span className="inline-flex items-center gap-1 text-neon-amber"><Clock size={12} />{isMoment(e) ? 'Due' : 'Report'} {fmtTime(e.reporting_time)}</span>
                         </div>
                       </div>
                       {mine && (mute ? <BellOff size={16} className="mt-1 shrink-0 text-white/30" /> : <Bell size={16} className="mt-1 shrink-0 text-neon-pink" />)}
@@ -115,7 +115,7 @@ export default function Schedule() {
             ev={selEvent} color={color(selEvent)} mine={mineIds.has(selEvent.id)} canEdit={canEdit}
             onMute={() => { toggleMuted(selEvent.id); force((n) => n + 1); }}
             onEdit={() => { setEdit(selEvent); setSel(null); }}
-            onDelete={() => { remove('events', selEvent.id); db.event_participants.filter((p) => p.event_id === selEvent.id).forEach((p) => remove('event_participants', p.id)); log('event.delete', selEvent.title); setSel(null); toast('Event deleted'); }}
+            onDelete={() => { if (!window.confirm(`Delete "${selEvent.title}"?`)) return; remove('events', selEvent.id); log('event.delete', selEvent.title); setSel(null); toast('Event deleted'); }}
           />
         )}
       </Modal>
@@ -180,7 +180,7 @@ function EventDetail({ ev, color, mine, canEdit, onMute, onEdit, onDelete }: { e
           <div className="scroll-x">
             {db.clubs.map((c) => {
               const members = db.profiles.filter((p) => p.club_id === c.id);
-              const allIn = members.every((m) => inSet.has(m.id));
+              const allIn = members.length > 0 && members.every((m) => inSet.has(m.id));
               return (
                 <button key={c.id} onClick={() => {
                   if (allIn) members.forEach((m) => inSet.get(m.id) && remove('event_participants', inSet.get(m.id)!));
@@ -224,7 +224,9 @@ function EventForm({ init, onSave }: { init: Partial<EventT>; onSave: (e: EventT
   });
   const [auto, setAuto] = useState(!init.id);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
-  const valid = f.title.trim() && f.venue.trim();
+  // a cleared datetime input is '', and new Date('').toISOString() throws
+  const timesOk = !!(f.report && f.start && f.end) && f.report <= f.start && f.start <= f.end;
+  const valid = f.title.trim() && f.venue.trim() && timesOk;
   return (
     <div className="space-y-3">
       <Field label="Event name"><Input value={f.title} onChange={set('title')} placeholder="e.g. Group Dance · Prelims" /></Field>
@@ -243,6 +245,7 @@ function EventForm({ init, onSave }: { init: Partial<EventT>; onSave: (e: EventT
       </div>
       <Field label="Event coordinator"><Input value={f.coordinator} onChange={set('coordinator')} /></Field>
       <Field label="Special instructions"><Textarea value={f.instructions} onChange={set('instructions')} /></Field>
+      {!timesOk && <p className="text-sm text-neon-red">Fill in all three times: reporting no later than the start, and the end no earlier than the start.</p>}
       {f.club_id && <label className="flex items-center gap-2 text-sm text-white/70"><input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} className="accent-fuchsia-500" /> Add every {db.clubs.find((c) => c.id === f.club_id)?.name} member as a participant</label>}
       <Btn className="w-full" size="lg" disabled={!valid} onClick={() => onSave({
         id: init.id ?? uid(), title: f.title.trim(), category: f.category, club_id: f.club_id || null,

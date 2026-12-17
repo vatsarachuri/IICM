@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { BadgeCheck, Download, FileUp, Fingerprint, Gavel, Lock, Plus, ShieldCheck, X } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { cx, fmtDT, relTime, sha256, toLocalInput, uid, IITS } from '@/lib/utils';
+import { cx, fmtDT, readBytes, relTime, sha256, toLocalInput, uid, IITS } from '@/lib/utils';
 import type { Contention, ContentionStatus, Profile, StoredFile } from '@/lib/types';
 import { Avatar, Btn, Card, Chip, Empty, Field, Header, Input, Modal, Pills, Select, Textarea } from './ui';
 import { FileButton } from './Tickets';
@@ -82,18 +82,22 @@ function NewContention({ onDone }: { onDone: () => void }) {
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
-  const valid = f.event.trim().length > 0 && f.desc.trim().length > 5 && ok;
+  const valid = f.event.trim().length > 0 && f.desc.trim().length > 5 && f.when && ok;
 
   const submit = async () => {
     setBusy(true);
     try {
       const evidence: StoredFile[] = [];
-      for (const file of files) evidence.push(await uploadFile('evidence', me.id, file));
+      for (const file of files) evidence.push({ ...(await uploadFile('evidence', me.id, file)), sha256: await sha256(await readBytes(file)) });
       const created = new Date().toISOString();
-      const hash = await sha256([me.id, f.target, f.event, f.desc, f.when, ...evidence.map((e) => e.name), created].join('|'));
+      const sealed = {
+        submitted_by: me.id, target_iit: f.target, event_name: f.event.trim(), description: f.desc.trim(), occurred_at: new Date(f.when).toISOString(),
+        location: f.where, witness: f.witness, created_at: created,
+      };
+      // hashed exactly as stored, including each file's content, so a reviewer can recompute it
+      const hash = await sha256(JSON.stringify([...Object.values(sealed), evidence.map((e) => [e.name, e.sha256])]));
       const c: Contention = {
-        id: uid(), submitted_by: me.id, target_iit: f.target, event_name: f.event.trim(), description: f.desc.trim(), occurred_at: new Date(f.when).toISOString(),
-        location: f.where, witness: f.witness, status: 'submitted', review_note: '', evidence, history: [{ at: created, by: me.id, status: 'submitted', note: 'Filed by participant' }], integrity_hash: hash, created_at: created,
+        ...sealed, id: uid(), status: 'submitted', review_note: '', evidence, history: [{ at: created, by: me.id, status: 'submitted', note: 'Filed by participant' }], integrity_hash: hash,
       };
       upsert('contentions', c); log('contention.submit', `vs ${f.target} · ${f.event}`);
       toast('Contention sealed & sent for review'); onDone();

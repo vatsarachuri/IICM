@@ -61,6 +61,13 @@ export default function Login() {
       <Card className="animate-slideUp p-5" glow="violet" style={{ animationDelay: '.08s' }}>
         {stage === 'loading' && <div className="py-8 text-center text-white/50">Loading…</div>}
 
+        {stage === 'unreachable' && (
+          <div className="space-y-3 py-4 text-center">
+            <p className="text-sm text-white/60">Can&apos;t reach the server, and there is no saved data on this device yet.</p>
+            <Btn className="w-full" onClick={() => window.location.reload()}>Try again</Btn>
+          </div>
+        )}
+
         {cloud && stage === 'signed_out' && (
           <div className="space-y-3">
             <div className="font-display text-lg font-semibold">Sign in</div>

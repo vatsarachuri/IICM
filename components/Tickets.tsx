@@ -1,7 +1,7 @@
 'use client';
 import React, { useMemo, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
-import { ArrowRight, Bus, Download, FileText, Paperclip, Plane, Plus, Search, Ticket as TicketIcon, Train, WifiOff } from 'lucide-react';
+import { ArrowRight, Bus, Download, FileText, Paperclip, Plane, Plus, Search, Ticket as TicketIcon, Train, Trash2, WifiOff } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { cx, download, fmtDate, fmtDT, fmtTime, toCSV, toLocalInput, uid } from '@/lib/utils';
 import type { LegStatus, Profile, TravelLeg } from '@/lib/types';
@@ -21,10 +21,14 @@ export function FileButton({ bucket, path, label = 'View file' }: { bucket: 'tic
   const { fileUrl, toast } = useStore();
   return (
     <Btn size="sm" variant="soft" icon={<FileText size={14} />} onClick={async () => {
+      // open the tab while still inside the tap: after an await, mobile browsers block it as a popup
+      const tab = window.open('', '_blank');
+      if (tab) tab.opener = null;
       try {
-        const u = await fileUrl(bucket, path);
-        if (u.startsWith('data:')) { const b = await (await fetch(u)).blob(); window.open(URL.createObjectURL(b), '_blank'); } else window.open(u, '_blank');
-      } catch (e) { toast((e as Error).message, 'err'); }
+        let u = await fileUrl(bucket, path);
+        if (u.startsWith('data:')) u = URL.createObjectURL(await (await fetch(u)).blob());
+        if (tab) tab.location.href = u; else window.location.assign(u);
+      } catch (e) { tab?.close(); toast((e as Error).message, 'err'); }
     }}>{label}</Btn>
   );
 }
@@ -196,7 +200,7 @@ function ManageTravel() {
               <Select value={l.status} onChange={(e) => { upsert('travel_legs', { ...l, status: e.target.value as LegStatus }); log('leg.status', `${l.label} → ${e.target.value}`); toast(`${l.label}: ${e.target.value}`); }} className="!w-36 !py-2 text-sm">
                 {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v.l}</option>)}
               </Select>
-              <Btn size="sm" variant="ghost" onClick={() => { remove('travel_legs', l.id); log('leg.delete', l.label); }}></Btn>
+              <Btn size="sm" variant="ghost" aria-label={`Delete ${l.label}`} icon={<Trash2 size={14} />} onClick={() => { if (!window.confirm(`Delete "${l.label}" and its ${n} tickets?`)) return; remove('travel_legs', l.id); log('leg.delete', l.label); }} />
             </Card>
           );
         })}
@@ -228,7 +232,7 @@ function LegForm({ onSave }: { onSave: (l: TravelLeg) => void }) {
       <div className="grid grid-cols-2 gap-3"><Field label="From"><Input value={f.origin} onChange={set('origin')} /></Field><Field label="To"><Input value={f.destination} onChange={set('destination')} /></Field></div>
       <div className="grid grid-cols-2 gap-3"><Field label="Departure"><Input type="datetime-local" value={f.dep} onChange={set('dep')} /></Field><Field label="Arrival"><Input type="datetime-local" value={f.arr} onChange={set('arr')} /></Field></div>
       <Field label="Group (blank = everyone)"><Input value={f.group} onChange={set('group')} placeholder="Bus 2" /></Field>
-      <Btn className="w-full" size="lg" disabled={!f.label || !f.origin || !f.destination} onClick={() => onSave({ id: uid(), label: f.label, mode: f.mode as TravelLeg['mode'], number: f.number, origin: f.origin, destination: f.destination, departure: new Date(f.dep).toISOString(), arrival: new Date(f.arr).toISOString(), group_name: f.group || null, status: 'scheduled' })}>Save leg</Btn>
+      <Btn className="w-full" size="lg" disabled={!f.label || !f.origin || !f.destination || !f.dep || !f.arr || f.arr < f.dep} onClick={() => onSave({ id: uid(), label: f.label, mode: f.mode as TravelLeg['mode'], number: f.number, origin: f.origin, destination: f.destination, departure: new Date(f.dep).toISOString(), arrival: new Date(f.arr).toISOString(), group_name: f.group || null, status: 'scheduled' })}>Save leg</Btn>
     </div>
   );
 }
@@ -255,7 +259,12 @@ function TicketForm({ legs, uploadFile, onSave }: { legs: TravelLeg[]; uploadFil
       <Field label="Ticket PDF / image (private)"><input type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="input file:mr-3 file:rounded-lg file:border-0 file:bg-white/15 file:px-3 file:py-1 file:text-white" /></Field>
       <Btn className="w-full" size="lg" disabled={!user || !leg || busy} onClick={async () => {
         setBusy(true);
-        try { const up = file ? await uploadFile('tickets', user, file) : null; onSave({ id: uid(), user_id: user, leg_id: leg, pnr: f.pnr, coach: f.coach, seat: f.seat, file_path: up?.path ?? null }); }
+        try {
+          const up = file ? await uploadFile('tickets', user, file) : null;
+          // one ticket per member per journey: assigning again corrects it, keeping what was left blank
+          const old = db.tickets.find((t) => t.user_id === user && t.leg_id === leg);
+          onSave({ id: old?.id ?? uid(), user_id: user, leg_id: leg, pnr: f.pnr || old?.pnr || '', coach: f.coach || old?.coach || '', seat: f.seat || old?.seat || '', file_path: up?.path ?? old?.file_path ?? null });
+        }
         catch (e) { toast((e as Error).message, 'err'); } finally { setBusy(false); }
       }}>Assign ticket</Btn>
     </div>

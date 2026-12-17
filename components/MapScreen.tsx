@@ -1,9 +1,9 @@
 'use client';
 import dynamic from 'next/dynamic';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Crosshair, Eye, EyeOff, Flag, Navigation, Plus, ShieldAlert, Trash2, X } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { cx, fmtDist, fmtTime, haversine, mapsDir, relTime, toLocalInput, uid } from '@/lib/utils';
+import { cx, fmtDist, fmtDT, fmtTime, haversine, mapsDir, relTime, toLocalInput, uid } from '@/lib/utils';
 import { CITIES, cityOf } from '@/lib/geo';
 import type { Profile } from '@/lib/types';
 import { Avatar, Btn, Card, Chip, Field, Header, Input, Modal, Select, Textarea, Toggle } from './ui';
@@ -14,7 +14,7 @@ const MapCanvas = dynamic(() => import('./MapCanvas'), { ssr: false, loading: ()
 const DURATIONS = [{ h: 1, l: '1 hour' }, { h: 4, l: '4 hours' }, { h: 12, l: '12 hours' }, { h: 24, l: '24 hours' }];
 
 export default function MapScreen() {
-  const { me: meMaybe, db, can, upsert, remove, log, toast, isStaff } = useStore();
+  const { me: meMaybe, db, can, isHost, upsert, remove, log, toast, sharingHere, gpsAccuracy, startSharing, stopSharing } = useStore();
   const me = meMaybe as Profile;
   const [fly, setFly] = useState<Fly | null>(null);
   const [city, setCity] = useState('mandi');
@@ -25,52 +25,18 @@ export default function MapScreen() {
   const [sosOpen, setSosOpen] = useState(false);
   const [form, setForm] = useState({ name: '', desc: '', deadline: toLocalInput(new Date(Date.now() + 36e5 * 3).toISOString()), landmark: '' });
   const [showMembers, setShowMembers] = useState(true);
-  const [accuracy, setAccuracy] = useState<number | null>(null);
-  const watch = useRef<number | null>(null);
-  const lastSent = useRef(0);
+  const [fixAccuracy, setAccuracy] = useState<number | null>(null);
+  const accuracy = gpsAccuracy ?? fixAccuracy;
+  const canSos = isHost || can('contentions');
   const canMeet = can('meeting_points');
   const now = Date.now();
 
   const myLoc = db.locations.find((l) => l.id === me.id && new Date(l.expires_at).getTime() > now) || null;
-  const sharing = !!myLoc;
+  const sharing = sharingHere || !!myLoc; // the row may also come from another device
   const live = db.locations.filter((l) => new Date(l.expires_at).getTime() > now);
 
   const flyTo = (id: string) => { const c = CITIES.find((x) => x.id === id)!; setCity(id); setFly({ lat: c.center[0], lng: c.center[1], zoom: c.zoom, key: Date.now() }); };
   useEffect(() => { flyTo('mandi'); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
-
-  // ---- location sharing ----
-  const saveLoc = (lat: number, lng: number, hours = dur) => {
-    upsert('locations', { id: me.id, lat, lng, updated_at: new Date().toISOString(), expires_at: new Date(Date.now() + hours * 36e5).toISOString() });
-  };
-  const stopWatch = () => { if (watch.current !== null) { navigator.geolocation.clearWatch(watch.current); watch.current = null; } };
-  const startSharing = () => {
-    if (!('geolocation' in navigator)) {
-      toast('GPS unavailable on this device/browser', 'err');
-      return;
-    }
-    stopWatch();
-    watch.current = navigator.geolocation.watchPosition(
-      (pos) => {
-        setAccuracy(Math.round(pos.coords.accuracy));
-        if (Date.now() - lastSent.current < 15000) return;
-        lastSent.current = Date.now();
-        const exp = dbExpiry();
-        saveLoc(pos.coords.latitude, pos.coords.longitude, exp);
-      },
-      (err) => {
-        stopWatch();
-        toast(err.code === 1 ? 'Location permission denied — enable GPS to share' : 'GPS signal unavailable — move to an open area', 'err');
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 }
-    );
-    log('location.share', `${dur}h`);
-    toast(`Sharing live GPS for ${dur}h — only the contingent can see you`);
-  };
-  // keep chosen duration reachable inside the watch callback
-  const durRef = useRef(dur); durRef.current = dur;
-  const dbExpiry = () => durRef.current;
-  const stopSharing = () => { stopWatch(); remove('locations', me.id); toast('Location sharing stopped', 'info'); };
-  useEffect(() => () => stopWatch(), []);
 
   // ---- pins ----
   const pins: Pin[] = useMemo(() => {
@@ -82,15 +48,15 @@ export default function MapScreen() {
       const c = db.clubs.find((x) => x.id === p.club_id);
       out.push({ id: l.id, lat: l.lat, lng: l.lng, label: p.name, sub: `${c?.name ?? ''} · ${p.bus ?? ''} · ${relTime(l.updated_at)}`, color: l.id === me.id ? '#ffffff' : c?.color ?? '#ff6a00', kind: l.id === me.id ? 'me' : 'member', accuracy: l.id === me.id ? (accuracy ?? undefined) : undefined });
     });
-    db.sos_alerts.filter((s) => !s.resolved && s.lat !== null && s.lng !== null).forEach((s) => {
+    db.sos_alerts.filter((s) => !s.resolved && s.lat !== null && s.lng !== null && (canSos || s.user_id === me.id)).forEach((s) => {
       const p = db.profiles.find((x) => x.id === s.user_id);
       out.push({ id: `sos-${s.id}`, lat: s.lat!, lng: s.lng!, label: `SOS · ${p?.name ?? ''}`, sub: relTime(s.created_at), color: '#ff3b00', kind: 'sos' });
     });
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db.locations, db.profiles, db.clubs, db.sos_alerts, club, showMembers, me.id]);
+  }, [db.locations, db.profiles, db.clubs, db.sos_alerts, club, showMembers, me.id, accuracy, canSos]);
 
-  const points = db.meeting_points.map((m) => ({ id: m.id, lat: m.lat, lng: m.lng, name: m.name, desc: m.description, when: m.deadline ? `Be there by ${fmtTime(m.deadline)}` : undefined }));
+  const points = db.meeting_points.map((m) => ({ id: m.id, lat: m.lat, lng: m.lng, name: m.name, desc: m.description, when: m.deadline ? `Be there by ${fmtDT(m.deadline)}` : undefined }));
 
   // ---- distribution ----
   const dist = useMemo(() => {
@@ -116,9 +82,9 @@ export default function MapScreen() {
   const onPick = (lat: number, lng: number) => { setPicked({ lat, lng }); setPick(false); };
   const saveMeet = () => {
     if (!picked || !form.name.trim()) return;
-    const deadline = new Date(form.deadline).toISOString();
+    const deadline = form.deadline ? new Date(form.deadline).toISOString() : null;
     upsert('meeting_points', { id: uid(), name: form.name.trim(), description: form.desc, lat: picked.lat, lng: picked.lng, city: cityOf(picked.lat, picked.lng).id, deadline, created_by: me.id, created_at: new Date().toISOString() });
-    upsert('announcements', { id: uid(), title: `Common point: ${form.name.trim()}`, body: `Everyone gather at ${form.name.trim()} by ${fmtTime(deadline)}. ${form.desc} Open Live Map → Navigate.`, priority: 'urgent', club_id: null, created_by: me.id, created_at: new Date().toISOString() });
+    upsert('announcements', { id: uid(), title: `Common point: ${form.name.trim()}`, body: `Everyone gather at ${form.name.trim()}${deadline ? ` by ${fmtDT(deadline)}` : ''}. ${form.desc} Open Live Map → Navigate.`, priority: 'urgent', club_id: null, created_by: me.id, created_at: new Date().toISOString() });
     log('meeting_point.create', form.name);
     toast('Common point published — contingent notified');
     setPicked(null); setForm({ name: '', desc: '', deadline: toLocalInput(new Date(Date.now() + 36e5 * 3).toISOString()), landmark: '' });
@@ -189,9 +155,9 @@ export default function MapScreen() {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <div className="font-display font-semibold">Share my location</div>
-                <div className="text-xs text-white/50">{sharing ? `Visible until ${fmtTime(myLoc!.expires_at)}` : 'Off — nobody can see you'}</div>
+                <div className="text-xs text-white/50">{myLoc ? `Visible until ${fmtTime(myLoc.expires_at)}` : sharing ? 'Waiting for your first GPS fix…' : 'Off — nobody can see you'}</div>
               </div>
-              <Toggle on={sharing} onChange={(v) => (v ? startSharing() : stopSharing())} label="Share location" />
+              <Toggle on={sharing} onChange={(v) => { if (v) { startSharing(dur); log('location.share', `${dur}h`); } else { stopSharing(); toast('Location sharing stopped', 'info'); } }} label="Share location" />
             </div>
             {!sharing && (
               <div className="mt-3"><Field label="Auto-stop after"><Select value={dur} onChange={(e) => setDur(Number(e.target.value))}>{DURATIONS.map((d) => <option key={d.h} value={d.h}>{d.l}</option>)}</Select></Field></div>
@@ -230,7 +196,7 @@ export default function MapScreen() {
                   <div key={m.id} className="rounded-2xl bg-white/[.06] p-3">
                     <button onClick={() => setFly({ lat: m.lat, lng: m.lng, zoom: 16, key: Date.now() })} className="w-full text-left">
                       <div className="font-semibold">{m.name}</div>
-                      {m.deadline && <div className="text-xs text-neon-lime">By {fmtTime(m.deadline)} · {relTime(m.deadline)}</div>}
+                      {m.deadline && <div className="text-xs text-neon-lime">By {fmtDT(m.deadline)} · {relTime(m.deadline)}</div>}
                       <div className="mt-0.5 text-xs text-white/50">{m.description}{d !== null && ` · ${fmtDist(d)} away`}</div>
                     </button>
                     <div className="mt-2 flex gap-2">
@@ -251,7 +217,7 @@ export default function MapScreen() {
             </Card>
           )}
 
-          {isStaff && activeSos.length > 0 && (
+          {canSos && activeSos.length > 0 && (
             <Card className="border-neon-red/50 p-4">
               <div className="mb-2 flex items-center gap-2 font-semibold text-neon-red"><AlertTriangle size={16} /> Active SOS</div>
               {activeSos.map((s) => { const p = db.profiles.find((x) => x.id === s.user_id); return (

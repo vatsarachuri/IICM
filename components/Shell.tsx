@@ -5,7 +5,7 @@ import {
   PackageSearch, ScrollText, Ticket, Users, UserRound,
 } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { cx, fmtDT, relTime } from '@/lib/utils';
+import { cx, fmtDT, isMoment, relTime, visibleAnnouncements } from '@/lib/utils';
 import { firedMap, markFired, mutedMap, remindersFor, showNotif } from '@/lib/notify';
 import { Avatar, Chip, Modal } from './ui';
 
@@ -44,7 +44,12 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
   const [tick, setTick] = useState(0);
 
   // register service worker once
-  useEffect(() => { if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {}); }, []);
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    if (process.env.NODE_ENV === 'production') navigator.serviceWorker.register('/sw.js').catch(() => {});
+    // dev chunk names don't change between edits, so a cache-first worker would keep serving old code
+    else navigator.serviceWorker.getRegistrations?.().then((rs) => rs.forEach((r) => r.unregister()));
+  }, []);
 
   const myEvents = useMemo(() => {
     if (!me) return [];
@@ -61,7 +66,7 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
         remindersFor(ev).forEach((r) => {
           if (r.at <= now && now - r.at < 10 * 6e4 && !fired[r.id]) {
             markFired(r.id);
-            const body = `${ev.title} · report ${relTime(ev.reporting_time, now)} at ${ev.venue}`;
+            const body = isMoment(ev) ? `${ev.title} · ${relTime(ev.start_time, now)}` : `${ev.title} · report ${relTime(ev.reporting_time, now)} at ${ev.venue}`;
             showNotif(`${r.label}`, body, r.id).then((ok) => { if (!ok) toast(`${r.label}: ${ev.title}`, 'info'); });
           }
         });
@@ -81,7 +86,8 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [myEvents, tick]);
 
-  const urgent = db.announcements.filter((a) => a.priority === 'urgent').length;
+  const notices = me ? visibleAnnouncements(db.announcements, me) : [];
+  const urgent = notices.filter((a) => a.priority === 'urgent').length;
   const nav = NAV.filter((n) => (!n.staff || isStaff) && (!n.host || isHost));
   const sideNav = nav;
   const bottom = NAV.filter((n) => n.main).concat([{ id: 'more', label: 'More', icon: <LayoutGrid size={20} />, color: '#ff8a1f' }]);
@@ -176,7 +182,7 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
           <section>
             <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-white/45">Latest announcements</div>
             <div className="space-y-2">
-              {[...db.announcements].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3).map((a) => (
+              {notices.slice(0, 3).map((a) => (
                 <div key={a.id} className="rounded-2xl bg-white/[.06] p-3">
                   <div className="flex items-center gap-2 text-sm font-semibold">{a.priority === 'urgent' && <Chip color="#ff3b00">URGENT</Chip>}{a.title}</div>
                   <p className="mt-1 text-xs text-white/50">{a.body}</p>
