@@ -20,6 +20,8 @@ export default function MapScreen() {
   const [picked, setPicked] = useState<{ lat: number; lng: number } | null>(null);
   const [sosOpen, setSosOpen] = useState(false);
   const [form, setForm] = useState({ name: '', desc: '', deadline: toLocalInput(new Date(Date.now() + 36e5 * 3).toISOString()), landmark: '' });
+  const [targetAll, setTargetAll] = useState(true);
+  const [targetClubs, setTargetClubs] = useState<string[]>([]);
   const canSos = isHost || can('contentions');
   const canMeet = can('meeting_points');
 
@@ -46,10 +48,13 @@ export default function MapScreen() {
     if (!picked || !form.name.trim()) return;
     const deadline = form.deadline ? new Date(form.deadline).toISOString() : null;
     upsert('meeting_points', { id: uid(), name: form.name.trim(), description: form.desc, lat: picked.lat, lng: picked.lng, city: cityOf(picked.lat, picked.lng).id, deadline, created_by: me.id, created_at: new Date().toISOString() });
-    upsert('announcements', { id: uid(), title: `Common point: ${form.name.trim()}`, body: `Everyone gather at ${form.name.trim()}${deadline ? ` by ${fmtDT(deadline)}` : ''}. ${form.desc} Open Live Map → Navigate.`, priority: 'urgent', club_id: null, created_by: me.id, created_at: new Date().toISOString() });
+    const targets = targetAll ? [null] : targetClubs;
+    targets.forEach((cid) => {
+      upsert('announcements', { id: uid(), title: `Common point: ${form.name.trim()}`, body: `Gather at ${form.name.trim()}${deadline ? ` by ${fmtDT(deadline)}` : ''}. ${form.desc} Open Live Map → Navigate.`, priority: 'urgent', club_id: cid, created_by: me.id, created_at: new Date().toISOString() });
+    });
     log('meeting_point.create', form.name);
     toast('Common point published — contingent notified');
-    setPicked(null); setForm({ name: '', desc: '', deadline: toLocalInput(new Date(Date.now() + 36e5 * 3).toISOString()), landmark: '' });
+    setPicked(null); setTargetAll(true); setTargetClubs([]); setForm({ name: '', desc: '', deadline: toLocalInput(new Date(Date.now() + 36e5 * 3).toISOString()), landmark: '' });
   };
 
   const sendSOS = () => {
@@ -140,17 +145,27 @@ export default function MapScreen() {
               {cityObj.landmarks.map((l) => <option key={l.name}>{l.name}</option>)}
             </Select>
           </Field>
-          <Field label="Participant / Point (by club)">
-            <Select value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}>
-              <option value="">— select participant or landmark —</option>
-              {db.clubs.map((c) => (
-                <optgroup key={c.id} label={c.name}>
-                  {db.profiles.filter((p) => p.club_id === c.id).map((p) => (
-                    <option key={p.id} value={`${p.name} (${c.name})`}>{p.name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </Select>
+          <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Mandi Bus Drop-off" /></Field>
+          <Field label="Notify">
+            <div className="flex flex-wrap gap-2">
+              <label className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/[.07] px-3 py-1.5 text-xs font-semibold">
+                <input type="checkbox" checked={targetAll} onChange={(e) => { setTargetAll(e.target.checked); if (e.target.checked) setTargetClubs([]); }} />
+                Everyone
+              </label>
+              {db.clubs.map((c) => {
+                const on = targetAll || targetClubs.includes(c.id);
+                return (
+                  <label key={c.id} className="flex cursor-pointer items-center gap-1.5 rounded-xl bg-white/[.07] px-3 py-1.5 text-xs font-semibold">
+                    <input type="checkbox" checked={on} onChange={(e) => {
+                      if (targetAll) { setTargetAll(false); setTargetClubs(db.clubs.filter((x) => x.id !== c.id).map((x) => x.id)); }
+                      else if (e.target.checked) setTargetClubs((s) => [...s, c.id]);
+                      else setTargetClubs((s) => s.filter((x) => x !== c.id));
+                    }} />
+                    {c.name}
+                  </label>
+                );
+              })}
+            </div>
           </Field>
           <Field label="Description"><Textarea value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} placeholder="Landmark, who to look for…" /></Field>
           <Field label="Everyone must reach by"><Input type="datetime-local" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} /></Field>
