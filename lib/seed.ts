@@ -245,7 +245,7 @@ export function buildSeed(): { db: DB; hostId: string } {
   db.events.forEach((e) => {
     if (!e.club_id) { db.profiles.filter((p) => p.email?.toLowerCase() !== NON_PARTICIPANT).forEach((p) => add(e.id, p.id)); return; }
     const ci = clubs.findIndex((c) => c.id === e.club_id);
-    const pool = byClub(ci).filter((p) => p.email?.toLowerCase() !== NON_PARTICIPANT);
+    const pool = db.profiles.filter((p) => p.club_id === e.club_id && p.email?.toLowerCase() !== NON_PARTICIPANT);
     const k = Math.min(pool.length, e.category === 'Dance' ? 24 : e.category === 'Quiz' ? 6 : e.category === 'Fashion' ? 14 : 8 + Math.floor(rnd() * 6));
     pool.slice(0, k).forEach((p) => add(e.id, p.id));
   });
