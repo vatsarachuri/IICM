@@ -275,8 +275,8 @@ export function buildSeed(): { db: DB; hostId: string } {
     { id: 'L_KGP_HWH', label: 'Kharagpur → Howrah', mode: 'train', number: 'Not confirmed yet', origin: 'Kharagpur Jn (KGP)', destination: 'Howrah Jn (HWH)', departure: at(21, 18, 0), arrival: at(21, 20, 30), group_name: 'Kharagpur Contingent', status: 'scheduled' },
     { id: 'L_HWH_GAYA', label: 'Howrah → Gaya', mode: 'train', number: '12321 / MUMBAI MAIL', origin: 'HOWRAH (HWH)', destination: 'GAYA JN. (GAYA)', departure: at(21, 23, 40), arrival: at(22, 6, 45), group_name: 'Kharagpur Contingent', status: 'scheduled' },
     { id: 'L_GAYA_DEL', label: 'Gaya → New Delhi', mode: 'train', number: 'Gaya → New Delhi', origin: 'GAYA JN. (GAYA)', destination: 'NEW DELHI (NDLS)', departure: at(22, 14, 0), arrival: at(23, 4, 10), group_name: 'Kharagpur Contingent', status: 'scheduled' },
-    ...[1, 2, 3, 4].map((b): TravelLeg => ({ id: `LB${b}`, label: `Delhi → Mandi · Bus ${b}`, mode: 'bus', number: `Bus ${b}`, origin: 'Kashmere Gate ISBT', destination: 'IIT Mandi', departure: at(22, 20, 0 + b * 10), arrival: at(23, 6, 30), group_name: `Bus ${b}`, status: 'scheduled' })),
-    { id: 'L3', label: 'Hazrat Nizamuddin → Hubballi', mode: 'train', number: 'NZM → UBL', origin: 'HAZRAT NIZAMUDDIN JN (NZM)', destination: 'SSS HUBBALLI JN (UBL)', departure: at(31, 8, 20), arrival: new Date(2027, 0, 1, 20, 35).toISOString(), group_name: null, status: 'scheduled' },
+    ...[1, 2, 3, 4].map((b): TravelLeg => ({ id: `LB${b}`, label: `Delhi → Mandi · Bus ${b}`, mode: 'bus', number: `Bus ${b}`, origin: 'NZM Railway Station', destination: 'IIT Mandi', departure: at(22, 20, 0 + b * 10), arrival: at(23, 6, 30), group_name: `Bus ${b}`, status: 'scheduled' })),
+    { id: 'L3', label: 'Hazrat Nizamuddin → Hubballi', mode: 'train', number: '12650 / YPR S KRANTI', origin: 'HAZRAT NIZAMUDDIN JN (NZM)', destination: 'SSS HUBBALLI JN (UBL)', departure: at(31, 8, 20), arrival: new Date(2027, 0, 1, 20, 35).toISOString(), group_name: null, status: 'scheduled' },
   ];
   db.travel_legs = legs;
   let tId = 0;

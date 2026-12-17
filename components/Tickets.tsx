@@ -15,7 +15,7 @@ const MODE_GRAD: Record<string, string> = {
   train: '#ff6a00', bus: '#ffffff', flight: '#ff8a1f',
 };
 const ModeIcon = ({ m, size = 18 }: { m: string; size?: number }) => (m === 'train' ? <Train size={size} /> : m === 'flight' ? <Plane size={size} /> : <Bus size={size} />);
-const code3 = (s: string) => s.replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w.slice(0, 3)).join('').slice(0, 4).toUpperCase() || '—';
+const code3 = (s: string) => { const m = s.match(/\(([A-Z]{2,4})\)/); if (m) return m[1]; return s.replace(/[^A-Za-z ]/g, '').split(' ').filter(Boolean).slice(0, 2).map((w) => w.slice(0, 3)).join('').slice(0, 4).toUpperCase() || '—'; };
 
 export function FileButton({ bucket, path, label = 'View file' }: { bucket: 'tickets' | 'evidence' | 'lostfound'; path: string; label?: string }) {
   const { fileUrl, toast } = useStore();
