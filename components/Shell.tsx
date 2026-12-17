@@ -96,7 +96,7 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
 
   const Logo = () => (
     <button onClick={() => go('home')} className="flex items-center gap-2.5">
-      <span className="grid h-9 w-9 place-items-center bg-[#ff6a00] text-lg font-extrabold leading-none text-black">C</span>
+      <img src="/logo.jpg" alt="IICM 9.0" className="h-9 w-9 rounded-lg object-cover ring-1 ring-white/15" />
       <span className="text-lg font-extrabold uppercase tracking-tight">IICM-<span className="text-[#ff6a00]">DHARWAD</span></span>
     </button>
   );
