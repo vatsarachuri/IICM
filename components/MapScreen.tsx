@@ -115,14 +115,16 @@ export default function MapScreen() {
       <Header title="Live Map" sub={`${live.length} members sharing · ${db.meeting_points.length} common point${db.meeting_points.length === 1 ? '' : 's'}`}
         right={<Btn variant="danger" size="sm" icon={<ShieldAlert size={15} />} onClick={() => setSosOpen(true)}>SOS</Btn>} />
 
-      <div className="scroll-x mb-3 -mx-4 px-4 lg:mx-0 lg:px-0">
-        {CITIES.map((c) => (
-          <button key={c.id} onClick={() => flyTo(c.id)} className={cx('tap shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition', city === c.id ? 'text-ink-950' : 'glass text-white/70')}
-            style={city === c.id ? { background: c.color } : undefined}>
-            {c.name}
-          </button>
-        ))}
-      </div>
+      {isHost && (
+        <div className="scroll-x mb-3 -mx-4 px-4 lg:mx-0 lg:px-0">
+          {CITIES.map((c) => (
+            <button key={c.id} onClick={() => flyTo(c.id)} className={cx('tap shrink-0 rounded-full px-4 py-2 text-sm font-semibold transition', city === c.id ? 'text-ink-950' : 'glass text-white/70')}
+              style={city === c.id ? { background: c.color } : undefined}>
+              {c.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="relative h-[52dvh] min-h-[360px] overflow-hidden rounded-3xl border border-white/10 lg:h-[640px]">
