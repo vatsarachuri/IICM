@@ -140,7 +140,18 @@ export default function MapScreen() {
               {cityObj.landmarks.map((l) => <option key={l.name}>{l.name}</option>)}
             </Select>
           </Field>
-          <Field label="Name"><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Mandi Bus Drop-off" /></Field>
+          <Field label="Participant / Point (by club)">
+            <Select value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}>
+              <option value="">— select participant or landmark —</option>
+              {db.clubs.map((c) => (
+                <optgroup key={c.id} label={c.name}>
+                  {db.profiles.filter((p) => p.club_id === c.id).map((p) => (
+                    <option key={p.id} value={`${p.name} (${c.name})`}>{p.name}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </Select>
+          </Field>
           <Field label="Description"><Textarea value={form.desc} onChange={(e) => setForm({ ...form, desc: e.target.value })} placeholder="Landmark, who to look for…" /></Field>
           <Field label="Everyone must reach by"><Input type="datetime-local" value={form.deadline} onChange={(e) => setForm({ ...form, deadline: e.target.value })} /></Field>
           <div className="rounded-2xl bg-white/[.06] p-3 text-xs text-white/50">{picked?.lat.toFixed(5)}, {picked?.lng.toFixed(5)} · publishing sends an urgent announcement to the whole contingent.</div>

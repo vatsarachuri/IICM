@@ -63,7 +63,7 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-[70] flex items-end justify-center md:items-center md:p-6 animate-fadeIn" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-[1000] flex items-end justify-center md:items-center md:p-6 animate-fadeIn" role="dialog" aria-modal="true">
       <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={onClose} />
       <div className={cx('glass-strong relative flex max-h-[92dvh] w-full flex-col rounded-t-lg md:rounded-lg animate-slideUp ', wide ? 'md:max-w-3xl' : 'md:max-w-lg')}>
         <div className="flex items-center justify-between gap-3 px-5 pb-2 pt-5">
