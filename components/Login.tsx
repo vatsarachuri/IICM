@@ -45,9 +45,12 @@ export default function Login() {
           <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-pulseRing rounded-full bg-neon-lime" /><span className="relative inline-flex h-2 w-2 rounded-full bg-neon-lime" /></span>
           IIT Dharwad · Inter-IIT Contingent
         </div>
-        <h1 className="font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl">
-          IICM-<span className="text-[#ff6a00]">DHARWAD</span>
-        </h1>
+        <div className="mb-3 flex items-center gap-3">
+          <img src="/logo.jpg" alt="IICM 9.0" className="h-14 w-14 rounded-2xl object-cover ring-1 ring-white/15" />
+          <h1 className="font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl">
+            IICM-<span className="text-[#ff6a00]">DHARWAD</span>
+          </h1>
+        </div>
         <div className="mt-5 flex flex-wrap gap-2 text-xs text-white/60">
           {[[<Sparkles key="a" size={13} />, 'Personal schedule'], [<MapPin key="b" size={13} />, 'Live map'], [<Ticket key="c" size={13} />, 'Tickets']].map(([i, t], k) => (
             <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-white/[.07] px-3 py-1.5">{i}{t}</span>
@@ -83,7 +86,7 @@ export default function Login() {
           <div className="space-y-3">
             <div className="font-display text-lg font-semibold">{cloud ? 'Enter your invite code' : 'Join with invite code'}</div>
             <div className="flex gap-2">
-              <Input placeholder="IITDH-3804" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && submitCode()} className="font-mono tracking-widest" />
+              <Input placeholder="IITDH-XXXX" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && submitCode()} className="font-mono tracking-widest" />
               <Btn onClick={submitCode} disabled={busy || code.length < 3} icon={<ArrowRight size={18} />} aria-label="Continue" />
             </div>
             {err && <p className="text-sm text-neon-red">{err}</p>}
