@@ -97,7 +97,7 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
   const Logo = () => (
     <button onClick={() => go('home')} className="flex items-center gap-2.5">
       <span className="grid h-9 w-9 place-items-center bg-[#ff6a00] text-lg font-extrabold leading-none text-black">C</span>
-      <span className="text-lg font-extrabold uppercase tracking-tight">Contingent<span className="text-[#ff6a00]">/OS</span></span>
+      <span className="text-lg font-extrabold uppercase tracking-tight">IICM-<span className="text-[#ff6a00]">DHARWAD</span></span>
     </button>
   );
   const BellBtn = () => (
@@ -136,7 +136,7 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
       <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/10 bg-black px-4 pb-3 pt-[max(env(safe-area-inset-top),.75rem)] lg:hidden">
         <Logo />
         <div className="flex items-center gap-2">
-          {!cloud && <Chip color="#ff6a00">Demo</Chip>}
+          {/* cloud indicator */}
           <BellBtn />
           {me && <button onClick={() => go('me')}><Avatar name={me.name} hue={me.avatar_hue} size={40} ring="#ff6a00" /></button>}
         </div>
@@ -144,7 +144,7 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
 
       {/* desktop top-right */}
       <div className="fixed right-6 top-5 z-30 hidden items-center gap-2 lg:flex">
-        {!cloud && <Chip color="#ff6a00">Demo mode</Chip>}
+        {/* cloud indicator */}
         <BellBtn />
       </div>
 
