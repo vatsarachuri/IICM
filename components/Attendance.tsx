@@ -17,7 +17,7 @@ export default function Attendance({ initialCode, onCodeUsed }: { initialCode?: 
   const { me: meMaybe, db, isHost, can, upsert, upsertMany, markAttendance, checkIn, log, toast } = useStore();
   const me = meMaybe as Profile;
   const staff = can('attendance'); // the database only accepts writes from holders of this permission
-  const fullScope = isHost || me.role === 'poc';
+  const fullScope = isHost;
   const allSessions = useMemo(() => [...db.att_sessions].sort((a, b) => b.created_at.localeCompare(a.created_at)), [db.att_sessions]);
   // other clubs' roll calls are none of a member's business (and must not count against them)
   const sessions = useMemo(

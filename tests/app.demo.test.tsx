@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { StoreProvider, useStore } from '@/lib/store';
+import { LS_DB, LS_ME, StoreProvider, useStore } from '@/lib/store';
 import { buildSeed } from '@/lib/seed';
 import type { DB } from '@/lib/types';
 
@@ -18,8 +18,8 @@ import Tickets from '@/components/Tickets';
 import Contentions from '@/components/Contentions';
 import { People } from '@/components/Misc';
 
-const DB_KEY = 'contingentos.demo.db.v2';
-const ME_KEY = 'contingentos.demo.me.v2';
+const DB_KEY = LS_DB;
+const ME_KEY = LS_ME;
 let store: ReturnType<typeof useStore>;
 function Probe() { store = useStore(); return null; }
 
@@ -139,8 +139,10 @@ describe('attendance', () => {
   });
 
   it('a club coordinator cannot close or re-code a contingent-wide session', () => {
-    const db = seed('u-48', otherClubSession); // first member of Quiz = its coordinator
-    expect(db.profiles.find((p) => p.id === 'u-48')!.role).toBe('club_coordinator');
+    const { db: raw } = buildSeed();
+    const coordId = raw.profiles.find((p) => (p.role === 'club_coordinator' || p.role === 'poc') && p.perms.includes('attendance'))!.id;
+    const db = seed(coordId, otherClubSession);
+    expect(['club_coordinator', 'poc']).toContain(db.profiles.find((p) => p.id === coordId)!.role);
     mount(<Attendance />);
     fireEvent.click(screen.getByRole('button', { name: /Mandi arrival roll call/ }));
     expect(screen.queryByRole('button', { name: /New code/ })).toBeNull();
@@ -194,7 +196,7 @@ describe('travel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete Dharwad → Hubballi' }));
     expect(window.confirm).toHaveBeenCalled();
     expect(store.db.travel_legs.some((l) => l.id === 'L1')).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete Hubballi → New Delhi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Hubballi → Hazrat Nizamuddin' }));
     expect(store.db.tickets.some((t) => t.leg_id === 'L2')).toBe(false);
   });
 

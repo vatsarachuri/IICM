@@ -77,6 +77,18 @@ export default function MapScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [db.locations, myLoc?.lat, myLoc?.lng]);
 
+  // 10-minute reminder when live location is off
+  useEffect(() => {
+    if (sharing) return;
+    const id = setInterval(() => {
+      toast('Reminder: Please turn on your Live Location sharing', 'info');
+      if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        new Notification('ContingentOS · Live Location', { body: 'Please turn on your Live Location sharing on the Live Map.' });
+      }
+    }, 10 * 60 * 1000);
+    return () => clearInterval(id);
+  }, [sharing, toast]);
+
   // ---- meeting point creation ----
   const cityObj = CITIES.find((c) => c.id === city)!;
   const onPick = (lat: number, lng: number) => { setPicked({ lat, lng }); setPick(false); };
@@ -181,6 +193,15 @@ export default function MapScreen() {
               <button onClick={() => setClub('all')} className={cx('shrink-0 rounded-full px-3 py-1 text-xs font-semibold', club === 'all' ? 'bg-white text-ink-950' : 'bg-white/10 text-white/60')}>All clubs</button>
               {db.clubs.map((c) => (
                 <button key={c.id} onClick={() => setClub(c.id)} className="shrink-0 rounded-full px-3 py-1 text-xs font-semibold" style={{ background: club === c.id ? c.color : `${c.color}22`, color: club === c.id ? '#000000' : c.color }}>{c.name}</button>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1.5 border-t border-white/10 pt-2.5 text-[11px] text-white/70">
+              <span className="font-semibold uppercase tracking-wider text-white/45">Club Legend:</span>
+              {db.clubs.map((c) => (
+                <span key={c.id} className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: c.color }} />
+                  {c.name}
+                </span>
               ))}
             </div>
           </Card>

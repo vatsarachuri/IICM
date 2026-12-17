@@ -1,5 +1,6 @@
 import { DB, emptyDB, Profile, Perm, EventT, Club, TravelLeg, Ticket, Attendance, AttStatus } from './types';
 import { ROSTER } from './roster';
+import { USER_CLUB, USER_EVENT_TITLES } from './participantEvents';
 
 /**
  * DEMO DATA. The event schedule and deadlines below come from the IICM schedule workbook. People, teams, travel,
@@ -15,13 +16,12 @@ const FIRST = ['Aarav', 'Vihaan', 'Aditya', 'Arjun', 'Rohan', 'Karthik', 'Ishaan
 const LAST = ['Sharma', 'Verma', 'Patil', 'Naik', 'Hegde', 'Kulkarni', 'Reddy', 'Iyer', 'Nair', 'Gupta', 'Singh', 'Mishra', 'Joshi', 'Desai', 'Shetty', 'Rao', 'Menon', 'Bhat', 'Kamath', 'Pai', 'Chopra', 'Mehta', 'Jain', 'Agarwal', 'Das', 'Banerjee', 'Pillai', 'Gowda', 'Yadav', 'Thakur'];
 
 export const CLUB_DEFS: { name: string; color: string; count: number; focus: string }[] = [
-  { name: 'Udghosh', color: '#ff6a00', count: 47, focus: 'Dance & Stage' },
+  { name: 'Udghosh', color: '#ff6a00', count: 47, focus: 'Drama & Stage' },
   { name: 'Quiz', color: '#ffffff', count: 18, focus: 'Quizzing' },
-  { name: 'Sapphire', color: '#ff8a1f', count: 26, focus: 'Fashion & Styling' },
-  { name: 'PAF', color: '#ffa040', count: 22, focus: 'Performing Arts' },
-  { name: 'Aesthetica', color: '#cfcfcf', count: 11, focus: 'Fine Arts' },
-  { name: 'Focus', color: '#ffd9a8', count: 6, focus: 'Film, Photo & Digital' },
-  { name: 'Eunoia', color: '#e55a00', count: 18, focus: 'Literary' },
+  { name: 'Sapphire', color: '#ff8a1f', count: 26, focus: 'Dance & Fashion' },
+  { name: 'PAF', color: '#ffd9a8', count: 20, focus: 'Photography, Filmmaking & Digital' },
+  { name: 'Aesthetica', color: '#cfcfcf', count: 17, focus: 'Fine Arts & Culinary' },
+  { name: 'Eunoia', color: '#e55a00', count: 16, focus: 'Literary & Speaking Arts' },
   { name: 'Rhapsody', color: '#ffb870', count: 17, focus: 'Music' },
 ];
 
@@ -133,7 +133,7 @@ export const DEADLINES: [number, number, number, string, string][] = [
 ];
 
 /** Which club (index into CLUB_DEFS) each category belongs to; others have no club. */
-const CLUB_OF: Record<string, number> = { Dance: 0, Quiz: 1, Fashion: 2, Theatre: 3, 'Fine Arts': 4, Filmmaking: 5, Photography: 5, Digital: 5, Literary: 6, Music: 7 };
+const CLUB_OF: Record<string, number> = { Theatre: 0, Quiz: 1, Dance: 2, Fashion: 2, Filmmaking: 3, Photography: 3, Digital: 3, 'Fine Arts': 4, Culinary: 4, Literary: 5, Music: 6 };
 /** Demo only: how many members of each club are entered in its events. */
 const TEAM_SIZE = [24, 6, 14, 12, 8, 6, 8, 10];
 
@@ -168,7 +168,7 @@ export function buildSeed(): { db: DB; hostId: string } {
     'cs25bt045@iitdh.ac.in': 'Bus 2', 'cs23bt074@iitdh.ac.in': 'Bus 2', 'cs24bt008@iitdh.ac.in': 'Bus 2', 'ch24bt018@iitdh.ac.in': 'Bus 2',
     'me24bt002@iitdh.ac.in': 'Bus 2', 'cs24bt009@iitdh.ac.in': 'Bus 2', 'ee26bt003@iitdh.ac.in': 'Bus 2', 'ee23bt034@iitdh.ac.in': 'Bus 2',
     'cs25bt058@iitdh.ac.in': 'Bus 2', 'me24bt005@iitdh.ac.in': 'Bus 2', 'cs26bt021@iitdh.ac.in': 'Bus 2', 'is24bm005@iitdh.ac.in': 'Bus 2',
-    'mc24bt025@iitdh.ac.in': 'Bus 2', 'me23bt025@iitdh.ac.in': 'Bus 2', 'cs23bt026@iitdh.ac.in': 'Bus 2', 'ee23bt010@iitdh.ac.in': 'Bus 2',
+    'mc24bt025@iitdh.ac.in': 'Bus 2', 'ch23bt006@iitdh.ac.in': 'Bus 2', 'cs23bt026@iitdh.ac.in': 'Bus 2', 'ee23bt010@iitdh.ac.in': 'Bus 2',
     'cs23bt012@iitdh.ac.in': 'Bus 2',
     // Bus 3 (41)
     'cs24bt027@iitdh.ac.in': 'Bus 3', 'is25bm034@iitdh.ac.in': 'Bus 3', 'ch25bt016@iitdh.ac.in': 'Bus 3', 'ch26bt007@iitdh.ac.in': 'Bus 3',
@@ -197,7 +197,7 @@ export function buildSeed(): { db: DB; hostId: string } {
   };
   ROSTER.forEach((r, idx) => {
     const n = idx + 1;
-    const club = clubs[idx % clubs.length];
+    const clubId = USER_CLUB[r.email.toLowerCase()] ?? clubs[0].id;
     const perms: Perm[] =
       r.role === 'host'
         ? ['attendance', 'travel', 'contentions', 'announce', 'meeting_points', 'events', 'people']
@@ -207,12 +207,25 @@ export function buildSeed(): { db: DB; hostId: string } {
     const p: Profile = {
       id: `u-${n}`, auth_id: null, name: r.name, email: r.email,
       phone: `+91 9${String(100000000 + Math.floor(rnd() * 899999999))}`,
-      role: r.role, club_id: club.id, perms, bus: BUS_MAP[r.email.toLowerCase()] ?? `Bus ${(n % 4) + 1}`, claimed: true,
+      role: r.role, club_id: clubId, perms, bus: BUS_MAP[r.email.toLowerCase()] ?? `Bus ${(n % 4) + 1}`, claimed: true,
       avatar_hue: Math.floor(rnd() * 360),
     };
     db.profiles.push(p);
     db.invites.push({ id: `inv-${n}`, profile_id: p.id, code: r.code });
-    if (r.role === 'host') club.coordinator_id = p.id;
+  });
+  const CLUB_POC_EMAILS: Record<string, string> = {
+    Udghosh: 'cs24bt027@iitdh.ac.in',
+    Quiz: 'me24bt001@iitdh.ac.in',
+    Sapphire: 'mc24bt007@iitdh.ac.in',
+    PAF: 'is24bm003@iitdh.ac.in',
+    Focus: 'is24bm003@iitdh.ac.in',
+    Aesthetica: 'ec24bt020@iitdh.ac.in',
+    Eunoia: 'cs24bt008@iitdh.ac.in',
+    Rhapsody: 'mc24bt017@iitdh.ac.in',
+  };
+  clubs.forEach((c) => {
+    const poc = db.profiles.find((p) => p.email?.toLowerCase() === CLUB_POC_EMAILS[c.name]);
+    if (poc) c.coordinator_id = poc.id;
   });
   const host = db.profiles.find((p) => p.role === 'host')!;
   const hostId = host.id;
@@ -243,11 +256,16 @@ export function buildSeed(): { db: DB; hostId: string } {
   const NON_PARTICIPANT = '220010047@iitdh.ac.in';
   const add = (eid: string, uid: string) => db.event_participants.push({ id: `ep-${++epId}`, event_id: eid, user_id: uid });
   db.events.forEach((e) => {
-    if (!e.club_id) { db.profiles.filter((p) => p.email?.toLowerCase() !== NON_PARTICIPANT).forEach((p) => add(e.id, p.id)); return; }
-    const ci = clubs.findIndex((c) => c.id === e.club_id);
-    const pool = db.profiles.filter((p) => p.club_id === e.club_id && p.email?.toLowerCase() !== NON_PARTICIPANT);
-    const k = Math.min(pool.length, e.category === 'Dance' ? 24 : e.category === 'Quiz' ? 6 : e.category === 'Fashion' ? 14 : 8 + Math.floor(rnd() * 6));
-    pool.slice(0, k).forEach((p) => add(e.id, p.id));
+    if (!e.club_id) {
+      db.profiles.filter((p) => p.email?.toLowerCase() !== NON_PARTICIPANT).forEach((p) => add(e.id, p.id));
+      return;
+    }
+    db.profiles.forEach((p) => {
+      const em = p.email?.toLowerCase() ?? '';
+      if (em === NON_PARTICIPANT) return;
+      const titles = USER_EVENT_TITLES[em] ?? [];
+      if (titles.includes(e.title)) add(e.id, p.id);
+    });
   });
 
   // ---------- travel ----------
@@ -367,7 +385,7 @@ export function buildSeed(): { db: DB; hostId: string } {
     'mc25bt012@iitdh.ac.in': { pnr: '4559036179', coach: 'B2', seat: '12 / LOWER' },
     'is26bsc09@iitdh.ac.in': { pnr: '4559036179', coach: 'B2', seat: '13 / MIDDLE' },
     'is26bsb08@iitdh.ac.in': { pnr: '4559036179', coach: 'B2', seat: '11 / UPPER' },
-    'me23bt025@iitdh.ac.in': { pnr: '4954050436', coach: 'CNF', seat: 'Ticket: AMOGH ADARSH PAI' },
+    'ch23bt006@iitdh.ac.in': { pnr: '4954050436', coach: 'CNF', seat: 'Ticket: AMOGH ADARSH PAI' },
     'me25bt026@iitdh.ac.in': { pnr: '4346844564', coach: 'B1', seat: '51 / UPPER' },
     'ch25bt023@iitdh.ac.in': { pnr: '4346844564', coach: 'B1', seat: '6 / UPPER' },
     'ee24msp04@iitdh.ac.in': { pnr: '4346844564', coach: 'B1', seat: '53 / MIDDLE' },

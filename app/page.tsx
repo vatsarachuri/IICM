@@ -9,10 +9,10 @@ import MapScreen from '@/components/MapScreen';
 import Tickets from '@/components/Tickets';
 import Attendance from '@/components/Attendance';
 import Contentions from '@/components/Contentions';
-import { Audit, LostFoundScreen, MoreHub, Me, Notices, People } from '@/components/Misc';
+import { Audit, Contacts, LostFoundScreen, MoreHub, Me, Notices, People } from '@/components/Misc';
 import { ToastHost } from '@/components/Shell';
 
-const SCREENS: Screen[] = ['home', 'schedule', 'map', 'tickets', 'more', 'attendance', 'contentions', 'notices', 'lostfound', 'people', 'audit', 'me'];
+const SCREENS: Screen[] = ['home', 'schedule', 'map', 'tickets', 'more', 'attendance', 'contentions', 'notices', 'lostfound', 'contacts', 'people', 'audit', 'me'];
 
 function App() {
   const { stage, me, isStaff, isHost } = useStore();
@@ -48,6 +48,7 @@ function App() {
       {s === 'contentions' && <Contentions />}
       {s === 'notices' && <Notices />}
       {s === 'lostfound' && <LostFoundScreen />}
+      {s === 'contacts' && <Contacts />}
       {s === 'people' && <People />}
       {s === 'audit' && <Audit />}
       {s === 'me' && <Me />}

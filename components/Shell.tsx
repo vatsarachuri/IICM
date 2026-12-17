@@ -2,14 +2,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Bell, CalendarClock, ClipboardCheck, Gavel, Home, LayoutGrid, LogOut, Map as MapIcon, Megaphone,
-  PackageSearch, ScrollText, Ticket, Users, UserRound,
+  PackageSearch, Phone, ScrollText, Ticket, Users, UserRound,
 } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { cx, fmtDT, isMoment, relTime, visibleAnnouncements } from '@/lib/utils';
 import { firedMap, markFired, mutedMap, remindersFor, showNotif } from '@/lib/notify';
 import { Avatar, Chip, Modal } from './ui';
 
-export type Screen = 'home' | 'schedule' | 'map' | 'tickets' | 'more' | 'attendance' | 'contentions' | 'notices' | 'lostfound' | 'people' | 'audit' | 'me';
+export type Screen = 'home' | 'schedule' | 'map' | 'tickets' | 'more' | 'attendance' | 'contentions' | 'notices' | 'lostfound' | 'contacts' | 'people' | 'audit' | 'me';
 
 export const NAV: { id: Screen; label: string; icon: React.ReactNode; color: string; main?: boolean; staff?: boolean; host?: boolean }[] = [
   { id: 'home', label: 'Home', icon: <Home size={20} />, color: '#ff6a00', main: true },
@@ -20,6 +20,7 @@ export const NAV: { id: Screen; label: string; icon: React.ReactNode; color: str
   { id: 'contentions', label: 'Contentions', icon: <Gavel size={20} />, color: '#ff3b00' },
   { id: 'notices', label: 'Announcements', icon: <Megaphone size={20} />, color: '#ff8a1f' },
   { id: 'lostfound', label: 'Lost & Found', icon: <PackageSearch size={20} />, color: '#ff8a1f' },
+  { id: 'contacts', label: 'Contacts', icon: <Phone size={20} />, color: '#ff8a1f' },
   { id: 'people', label: 'People', icon: <Users size={20} />, color: '#ff8a1f', staff: true },
   { id: 'audit', label: 'Audit log', icon: <ScrollText size={20} />, color: '#ff8a1f', host: true },
   { id: 'me', label: 'Profile', icon: <UserRound size={20} />, color: '#ff6a00' },

@@ -305,3 +305,66 @@ export function Me() {
     </div>
   );
 }
+
+/* ------------------------------ Contacts ------------------------------ */
+const LEADERSHIP_CONTACTS = [
+  { name: 'Rachuri GSR Srivatsa (Vatsa)', role: 'Contingent Leader', phone: '+91 8688195424', email: 'cl.iitculturalmeet@iitdh.ac.in' },
+  { name: 'D. Sudhakar', role: 'Contingent Leader', phone: '+91 90372 28517', email: 'cl.iitculturalmeet@iitdh.ac.in' },
+  { name: 'Harshith Konda', role: 'General Secretary of Cultural Affairs', phone: '+91 77803 13600', email: 'gscult@iitdh.ac.in' },
+];
+
+const CLUB_SECRETARIES = [
+  { name: 'Partha Sarathi Roy', role: 'UDGHOSH Secretary', phone: '+91 98635 10520', email: 'dramatics@iitdh.ac.in' },
+  { name: 'Siddhant Pai', role: 'Rhapsody Secretary', phone: '+91 90286 52518', email: 'musicclub@iitdh.ac.in' },
+  { name: 'Kamera Sucharitha', role: 'Sapphire Secretary', phone: '+91 93988 12629', email: 'sapphire.danceclub@iitdh.ac.in' },
+  { name: 'D. Sudhakar', role: 'Eunoia Secretary', phone: '+91 90372 28517', email: 'literaryclub@iitdh.ac.in' },
+  { name: 'K. Jaanakee Priya', role: 'Aesthetica Secretary', phone: '+91 86886 09632', email: 'finearts@iitdh.ac.in' },
+  { name: 'Nirav Mittal', role: 'Quiz Secretary', phone: '+91 98780 34303', email: 'quizclub@iitdh.ac.in' },
+  { name: 'Ayush Raj', role: 'PAF Secretary', phone: '+91 90067 77089', email: 'paf@iitdh.ac.in' },
+];
+
+export function Contacts() {
+  const renderCard = (c: { name: string; role: string; phone: string; email: string }) => (
+    <Card key={`${c.name}-${c.role}`} className="flex flex-wrap items-center justify-between gap-3 p-4">
+      <div className="min-w-0">
+        <div className="font-semibold">{c.name}</div>
+        <div className="text-xs text-[#ff8a1f]">{c.role}</div>
+        <div className="mt-1 text-xs text-white/55">{c.phone} · {c.email}</div>
+      </div>
+      <div className="flex gap-2">
+        <a href={`tel:${c.phone.replace(/\s+/g, '')}`} className="tap inline-flex items-center gap-1.5 rounded-xl bg-[#ff6a00] px-3 py-2 text-xs font-bold text-black">
+          <Phone size={14} /> Call
+        </a>
+        <a href={`mailto:${c.email}`} className="tap inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-3 py-2 text-xs font-semibold text-white hover:bg-white/20">
+          Email
+        </a>
+      </div>
+    </Card>
+  );
+
+  return (
+    <div className="space-y-6">
+      <Header title="Contacts" sub="Contingent Leadership, General Secretary & Club Secretaries" />
+
+      <section className="space-y-2.5">
+        <div className="text-xs font-semibold uppercase tracking-wider text-white/45">Contingent Leadership & Cultural Affairs</div>
+        {LEADERSHIP_CONTACTS.map(renderCard)}
+      </section>
+
+      <section className="space-y-2.5">
+        <div className="text-xs font-semibold uppercase tracking-wider text-white/45">Club Secretaries</div>
+        {CLUB_SECRETARIES.map(renderCard)}
+      </section>
+
+      <Card className="space-y-2 p-4 text-xs text-white/70">
+        <div className="font-semibold uppercase tracking-wider text-[#ff8a1f]">Communication Hierarchy</div>
+        <ul className="list-disc space-y-1 pl-4">
+          <li><b>Club-specific queries:</b> Contact your respective Club Secretary.</li>
+          <li><b>Travel, accommodation, and reimbursement:</b> Contact the Contingent Leader.</li>
+          <li><b>Cultural affairs and institute-level coordination:</b> Contact the General Secretary of Cultural Affairs.</li>
+          <li><b>Urgent matters and emergencies:</b> Immediately contact the Contingent Leader and inform the concerned Club Secretary.</li>
+        </ul>
+      </Card>
+    </div>
+  );
+}

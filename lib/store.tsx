@@ -5,8 +5,8 @@ import { supabase, isCloud } from './supabase';
 import { buildSeed } from './seed';
 import { uid } from './utils';
 
-const LS_DB = 'contingentos.demo.db.v21';
-const LS_ME = 'contingentos.demo.me.v21';
+export const LS_DB = 'contingentos.demo.db.v26';
+export const LS_ME = 'contingentos.demo.me.v26';
 const LS_CLOUD = 'contingentos.cloud.cache.v1'; // last data seen, for opening the app offline
 const LS_SHARE = 'contingentos.share.v1'; // set while THIS device is sharing its location
 

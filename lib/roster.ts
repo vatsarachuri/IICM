@@ -145,7 +145,7 @@ export const ROSTER: RosterEntry[] = [
   { name: 'Sheetal', email: 'ee23bt010@iitdh.ac.in', code: 'IITDH-4110', role: 'participant' },
   { name: 'E Preetam', email: 'cs23bt012@iitdh.ac.in', code: 'IITDH-4012', role: 'participant' },
   { name: 'Sujal Chaudhari', email: 'is24bm005@iitdh.ac.in', code: 'IITDH-3805', role: 'participant' },
-  { name: 'Ayush Raj', email: 'me23bt025@iitdh.ac.in', code: 'IITDH-4425', role: 'participant' },
+  { name: 'Ayush Raj', email: 'ch23bt006@iitdh.ac.in', code: 'IITDH-4606', role: 'participant' },
   { name: 'Utkarsh sengar', email: 'cs23bt026@iitdh.ac.in', code: 'IITDH-4026', role: 'participant' },
   { name: 'Aarav Devraj Baruah', email: 'me26bt016@iitdh.ac.in', code: 'IITDH-1416', role: 'participant' },
   { name: 'Amrita Pandey', email: 'is26bsc01@iitdh.ac.in', code: 'IITDH-1801', role: 'participant' },

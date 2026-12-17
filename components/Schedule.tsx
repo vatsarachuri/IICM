@@ -12,7 +12,7 @@ const CAT_COLOR: Record<string, string> = { Ceremony: '#ffa040', General: '#ff6a
 export default function Schedule() {
   const { me: meMaybe, db, can, upsert, upsertMany, remove, log, toast } = useStore();
   const me = meMaybe as Profile;
-  const [view, setView] = useState<'mine' | 'all'>('mine');
+  const [view, setView] = useState<'mine' | 'club' | 'all'>('mine');
   const [day, setDay] = useState<string>('');
   const [sel, setSel] = useState<string | null>(null);
   const [edit, setEdit] = useState<Partial<EventT> | null>(null);
@@ -22,7 +22,9 @@ export default function Schedule() {
 
   const mineIds = useMemo(() => new Set(db.event_participants.filter((p) => p.user_id === me.id).map((p) => p.event_id)), [db.event_participants, me.id]);
   const events = useMemo(() => [...db.events].sort((a, b) => a.start_time.localeCompare(b.start_time)), [db.events]);
-  const shown = view === 'mine' ? events.filter((e) => mineIds.has(e.id)) : events;
+  const myClub = db.clubs.find((c) => c.id === me.club_id);
+  const clubEvents = useMemo(() => events.filter((e) => me.club_id && e.club_id === me.club_id), [events, me.club_id]);
+  const shown = view === 'mine' ? events.filter((e) => mineIds.has(e.id)) : view === 'club' ? clubEvents : events;
   const days = useMemo(() => Array.from(new Set(shown.map((e) => dayKey(e.start_time)))), [shown]);
   const activeDay = days.includes(day) ? day : days.find((d) => d >= dayKey(new Date().toISOString())) ?? days[0];
   const list = shown.filter((e) => dayKey(e.start_time) === activeDay);
@@ -41,7 +43,7 @@ export default function Schedule() {
     <div>
       <Header
         title="Schedule"
-        sub={view === 'mine' ? `${mineIds.size} events you're taking part in` : `${events.length} events across the meet`}
+        sub={view === 'mine' ? `${mineIds.size} events you're taking part in` : view === 'club' ? `${clubEvents.length} events for ${myClub?.name ?? 'your club'}` : `${events.length} events across the meet`}
         right={
           <div className="flex gap-2">
             <Btn size="sm" variant="ghost" onClick={exportICS} icon={<CalendarPlus size={15} />}><span className="hidden sm:inline">Add to calendar</span></Btn>
@@ -49,7 +51,11 @@ export default function Schedule() {
           </div>
         }
       />
-      <Pills className="mb-4" value={view} onChange={setView} items={[{ id: 'mine', label: 'My events', count: mineIds.size }, { id: 'all', label: 'Whole meet', count: events.length }]} />
+      <Pills className="mb-4" value={view} onChange={setView} items={[
+        { id: 'mine', label: 'My events', count: mineIds.size },
+        ...((me.role === 'poc' || me.role === 'club_coordinator') && myClub ? [{ id: 'club' as const, label: `${myClub.name} events`, count: clubEvents.length }] : []),
+        { id: 'all', label: 'Whole meet', count: events.length },
+      ]} />
 
       {days.length === 0 ? (
         <Empty icon={<CalendarDays size={26} />} title="Nothing scheduled" hint={view === 'mine' ? 'You are not assigned to any event yet. Your club coordinator will add you.' : 'No events have been uploaded.'} />
