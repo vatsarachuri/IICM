@@ -212,7 +212,7 @@ export default function Attendance({ initialCode }: { initialCode?: string }) {
       )}
 
       <Modal open={newOpen} onClose={() => setNewOpen(false)} title="New attendance session">
-        <NewSession fullScope={fullScope} myClub={me.club_id} onCreate={(s) => { upsert('att_sessions', { ...s, created_by: me.id }); log('attendance.session', s.title); setSid(s.id); setNewOpen(false); toast('Session live — show the QR'); }} />
+        <NewSession fullScope={fullScope} myClub={me.club_id} onCreate={(s) => { upsert('att_sessions', { ...s, created_by: me.id }); upsert('announcements', { id: uid(), title: `Attendance call: ${s.title}`, body: `New attendance session is live (code: ${s.code}). POCs please mark your club members.`, priority: 'urgent', club_id: s.scope === 'club' ? s.club_id : null, created_by: me.id, created_at: new Date().toISOString() }); log('attendance.session', s.title); setSid(s.id); setNewOpen(false); toast('Session live — POCs notified'); }} />
       </Modal>
     </div>
   );

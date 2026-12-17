@@ -5,8 +5,8 @@ import { supabase, isCloud } from './supabase';
 import { buildSeed } from './seed';
 import { uid } from './utils';
 
-const LS_DB = 'contingentos.demo.db.v2';
-const LS_ME = 'contingentos.demo.me.v2';
+const LS_DB = 'contingentos.demo.db.v21';
+const LS_ME = 'contingentos.demo.me.v21';
 
 export type ToastKind = 'ok' | 'err' | 'info';
 export interface ToastItem { id: number; msg: string; kind: ToastKind }

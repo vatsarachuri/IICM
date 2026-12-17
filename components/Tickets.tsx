@@ -99,11 +99,21 @@ function MyTickets({ mine, me }: { mine: { t: import('@/lib/types').Ticket; leg:
                   <div className="min-w-0 space-y-1">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-white/40">Passenger</div>
                     <div className="truncate font-semibold">{me.name}</div>
-                    <div className="text-[10px] font-semibold uppercase tracking-wider text-white/40">PNR</div>
-                    <div className="font-mono text-lg tracking-widest">{t.pnr || '—'}</div>
-                    {t.file_path && <FileButton bucket="tickets" path={t.file_path} label="Open ticket PDF" />}
+                    {leg.mode !== 'bus' && (
+                      <>
+                        <div className="text-[10px] font-semibold uppercase tracking-wider text-white/40">PNR</div>
+                        <div className="font-mono text-lg tracking-widest">{t.pnr || '—'}</div>
+                      </>
+                    )}
+                    {t.file_path && (t.file_path.startsWith('http') ? (
+                      <a href={t.file_path} target="_blank" rel="noreferrer" className="tap inline-flex items-center gap-1.5 rounded-xl bg-[#ff6a00] px-3 py-1.5 text-xs font-semibold text-black">
+                        Open Ticket →
+                      </a>
+                    ) : (
+                      <FileButton bucket="tickets" path={t.file_path} label="Open ticket PDF" />
+                    ))}
                   </div>
-                  <div className="shrink-0 rounded-2xl bg-white p-2"><QRCodeSVG value={`CONTINGENTOS|${t.pnr}|${me.name}|${leg.label}|${t.coach}-${t.seat}`} size={92} fgColor="#000000" bgColor="#ffffff" /></div>
+
                 </div>
               </div>
             </div>
@@ -115,12 +125,61 @@ function MyTickets({ mine, me }: { mine: { t: import('@/lib/types').Ticket; leg:
 }
 
 function ManageTravel() {
-  const { db, upsert, remove, log, toast, uploadFile } = useStore();
+  const { me, db, upsert, remove, log, toast, uploadFile } = useStore();
   const [legOpen, setLegOpen] = useState(false);
   const [tixOpen, setTixOpen] = useState(false);
   const [bus, setBus] = useState('Bus 1');
+  const isKgpPoc = me?.email?.toLowerCase() === 'mc24bt025@iitdh.ac.in';
   const legs = [...db.travel_legs].sort((a, b) => a.departure.localeCompare(b.departure));
   const buses = Array.from(new Set(db.profiles.map((p) => p.bus).filter(Boolean))) as string[];
+
+  if (isKgpPoc) {
+    const kgpLeg = legs.find((l) => l.id === 'L_KGP_HWH');
+    const kgpTickets = db.tickets.filter((t) => t.leg_id === 'L_KGP_HWH');
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-sm font-semibold">Kharagpur → Howrah</div>
+            <div className="text-xs text-white/50">{kgpTickets.length} travellers · update PNR, coach & seat</div>
+          </div>
+          <Btn variant="cool" onClick={() => setTixOpen(true)} icon={<Paperclip size={16} />}>Add / Update Ticket</Btn>
+        </div>
+        <div className="space-y-2">
+          {kgpTickets.map((t) => {
+            const p = db.profiles.find((x) => x.id === t.user_id);
+            if (!p) return null;
+            return (
+              <Card key={t.id} className="flex items-center justify-between gap-3 p-3.5">
+                <div className="min-w-0">
+                  <div className="truncate font-semibold text-sm">{p.name}</div>
+                  <div className="text-xs text-white/50">
+                    {t.pnr === 'Pending' ? 'Not confirmed yet' : `PNR ${t.pnr} · ${t.coach} ${t.seat}`}
+                  </div>
+                </div>
+                <Chip color={t.pnr === 'Pending' ? 'amber' : 'lime'}>
+                  {t.pnr === 'Pending' ? 'Pending' : 'Confirmed'}
+                </Chip>
+              </Card>
+            );
+          })}
+        </div>
+        <Modal open={tixOpen} onClose={() => setTixOpen(false)} title="Assign Kharagpur → Howrah ticket">
+          <TicketForm
+            legs={kgpLeg ? [kgpLeg] : []}
+            uploadFile={uploadFile}
+            onSave={(t) => {
+              const existing = db.tickets.find((x) => x.leg_id === 'L_KGP_HWH' && x.user_id === t.user_id);
+              upsert('tickets', existing ? { ...t, id: existing.id } : t);
+              log('ticket.assign', `${db.profiles.find((p) => p.id === t.user_id)?.name} · Kharagpur → Howrah`);
+              toast('Kharagpur → Howrah ticket updated');
+              setTixOpen(false);
+            }}
+          />
+        </Modal>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -154,7 +213,7 @@ function ManageTravel() {
       </section>
 
       <Modal open={legOpen} onClose={() => setLegOpen(false)} title="Add journey leg"><LegForm onSave={(l) => { upsert('travel_legs', l); log('leg.create', l.label); toast('Leg added'); setLegOpen(false); }} /></Modal>
-      <Modal open={tixOpen} onClose={() => setTixOpen(false)} title="Assign ticket"><TicketForm legs={legs} uploadFile={uploadFile} onSave={(t) => { upsert('tickets', t); log('ticket.assign', `${db.profiles.find((p) => p.id === t.user_id)?.name} · ${db.travel_legs.find((l) => l.id === t.leg_id)?.label}`); toast('Ticket assigned'); setTixOpen(false); }} /></Modal>
+      <Modal open={tixOpen} onClose={() => setTixOpen(false)} title="Assign ticket"><TicketForm legs={me?.email?.toLowerCase() === 'mc24bt025@iitdh.ac.in' ? legs.filter((l) => l.id === 'L_KGP_HWH') : legs} uploadFile={uploadFile} onSave={(t) => { upsert('tickets', t); log('ticket.assign', `${db.profiles.find((p) => p.id === t.user_id)?.name} · ${db.travel_legs.find((l) => l.id === t.leg_id)?.label}`); toast('Ticket assigned'); setTixOpen(false); }} /></Modal>
     </div>
   );
 }

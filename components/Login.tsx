@@ -79,7 +79,7 @@ export default function Login() {
           <div className="space-y-3">
             <div className="font-display text-lg font-semibold">{cloud ? 'Enter your invite code' : 'Join with invite code'}</div>
             <div className="flex gap-2">
-              <Input placeholder="ITD-0001" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && submitCode()} className="font-mono tracking-widest" />
+              <Input placeholder="IITDH-3804" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && submitCode()} className="font-mono tracking-widest" />
               <Btn onClick={submitCode} disabled={busy || code.length < 3} icon={<ArrowRight size={18} />} aria-label="Continue" />
             </div>
             {err && <p className="text-sm text-neon-red">{err}</p>}

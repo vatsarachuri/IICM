@@ -1,6 +1,6 @@
 'use client';
 import React, { useMemo, useState } from 'react';
-import { BadgeCheck, FileUp, Fingerprint, Gavel, Lock, Plus, ShieldCheck, X } from 'lucide-react';
+import { BadgeCheck, Download, FileUp, Fingerprint, Gavel, Lock, Plus, ShieldCheck, X } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { cx, fmtDT, relTime, sha256, toLocalInput, uid, IITS } from '@/lib/utils';
 import type { Contention, ContentionStatus, Profile, StoredFile } from '@/lib/types';
@@ -25,10 +25,22 @@ export default function Contentions() {
   const list = mine.filter((c) => filter === 'all' || c.status === filter);
   const selected = db.contentions.find((c) => c.id === sel) || null;
 
+  const exportPdf = () => {
+    const w = window.open('', '_blank', 'width=900,height=700');
+    if (!w) return;
+    const rows = mine.map((c, i) => {
+      const by = db.profiles.find((p) => p.id === c.submitted_by)?.name ?? 'Unknown';
+      return `<tr><td>${i + 1}</td><td>${c.target_iit}</td><td>${c.event_name}</td><td>${ST[c.status].l}</td><td>${by}</td><td>${c.description}</td><td>${fmtDT(c.created_at)}</td></tr>`;
+    }).join('');
+    w.document.write(`<html><head><title>Contentions Summary</title><style>body{font-family:sans-serif;padding:24px}table{width:100%;border-collapse:collapse;margin-top:16px}th,td{border:1px solid #ccc;padding:8px;text-align:left;font-size:12px}th{background:#f4f4f4}</style></head><body><h2>ContingentOS — Contentions Summary (${mine.length})</h2><table><thead><tr><th>#</th><th>Target IIT</th><th>Event</th><th>Status</th><th>Submitted By</th><th>Description</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table></body></html>`);
+    w.document.close();
+    w.print();
+  };
+
   return (
     <div>
       <Header title="Contentions" sub={reviewer ? 'Review evidence-backed reports against other contingents' : 'File evidence-backed reports. Only you and reviewers can see them.'}
-        right={<Btn onClick={() => setOpen(true)} icon={<Plus size={16} />}>File</Btn>} />
+        right={<div className="flex gap-2">{reviewer && mine.length > 0 && <Btn variant="ghost" onClick={exportPdf} icon={<Download size={16} />}>Export PDF</Btn>}<Btn onClick={() => setOpen(true)} icon={<Plus size={16} />}>File</Btn></div>} />
 
       <Card className="mb-4 flex items-start gap-3 p-4 text-sm text-white/60">
         <Lock size={18} className="mt-0.5 shrink-0 text-neon-cyan" />
@@ -70,7 +82,7 @@ function NewContention({ onDone }: { onDone: () => void }) {
   const [ok, setOk] = useState(false);
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
-  const valid = f.event.trim() && f.desc.trim().length > 15 && files.length > 0 && ok;
+  const valid = f.event.trim().length > 0 && f.desc.trim().length > 5 && ok;
 
   const submit = async () => {
     setBusy(true);
