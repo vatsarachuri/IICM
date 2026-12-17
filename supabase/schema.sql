@@ -396,7 +396,7 @@ alter publication supabase_realtime add table
 --
 --   insert into clubs(name,color) values
 --     ('Udghosh','#ff6a00'),('Quiz','#ffffff'),('Sapphire','#ff8a1f'),('PAF','#ffa040'),
---     ('Aesthetica','#cfcfcf'),('Eunoia','#e55a00'),('Rhapsody','#ffb870');
+--     ('Aesthetica','#cfcfcf'),('Focus','#ffd9a8'),('Eunoia','#e55a00'),('Rhapsody','#ffb870');
 --
 -- Then open the app → sign in with that email → enter invite code HOST-0001.
 -- =====================================================================

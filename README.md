@@ -12,7 +12,7 @@ Leaflet + OpenStreetMap tiles (no API key, no billing) · PWA (installable, offl
 npm install
 npm run dev        # http://localhost:3000
 ```
-With no env vars the app runs on seeded demo data stored in the browser (165 members across your 7 clubs,
+With no env vars the app runs on seeded demo data stored in the browser (165 members across your 8 clubs,
 illustrative events/trains). Pick a persona on the login screen. Attendance demo code: `MND26Z`.
 All demo names, dates, train numbers and venues are **placeholders** — replace with the real IICM 9.0 data.
 
@@ -25,7 +25,7 @@ The database tests use stand-ins for Supabase's `auth` and `storage`; they do no
 ## 2. Go live (Supabase)
 1. Create a project at supabase.com.
 2. SQL Editor → paste `supabase/schema.sql` → Run. Then run the **BOOTSTRAP THE HOST** block at the bottom of that
-   file (put your own email; it also inserts the 7 clubs).
+   file (put your own email; it also inserts the 8 clubs).
 3. Authentication → URL Configuration → add your site URL (and `http://localhost:3000`) as redirect URLs.
 4. `cp .env.example .env.local` and fill `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    (Project Settings → API). **Never** put the service-role key in the frontend.

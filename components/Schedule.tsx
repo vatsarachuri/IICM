@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { Bell, BellOff, CalendarDays, CalendarPlus, Check, Clock, MapPin, Pencil, Plus, Search, Trash2, UserCheck, Users } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { cx, dayKey, download, fmtDate, fmtDT, fmtTime, relTime, toICS, toLocalInput, uid } from '@/lib/utils';
+import { cx, dayKey, download, fmtDate, fmtDT, fmtTime, isMoment, relTime, toICS, toLocalInput, uid } from '@/lib/utils';
 import { mutedMap, remindersFor, toggleMuted } from '@/lib/notify';
 import type { EventT, Profile } from '@/lib/types';
 import { Avatar, Btn, Card, Chip, Empty, Field, Header, Input, Modal, Pills, Select, Textarea } from './ui';
@@ -81,7 +81,7 @@ export default function Schedule() {
                 <div key={e.id} className="flex gap-3">
                   <div className="w-14 shrink-0 pt-4 text-right">
                     <div className="font-display text-sm font-bold">{fmtTime(e.start_time).replace(' ', ' ')}</div>
-                    <div className="text-[10px] text-white/35">{fmtTime(e.end_time)}</div>
+                    {!isMoment(e) && <div className="text-[10px] text-white/35">{fmtTime(e.end_time)}</div>}
                   </div>
                   <button onClick={() => setSel(e.id)} className={cx('tap lift glass relative flex-1 overflow-hidden rounded-3xl p-4 text-left', past && 'opacity-50')}>
                     <span className="absolute inset-y-0 left-0 w-1.5" style={{ background: c }} />
@@ -95,7 +95,7 @@ export default function Schedule() {
                         <div className="font-display text-lg font-semibold leading-snug">{e.title}</div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-white/55">
                           <span className="inline-flex items-center gap-1"><MapPin size={12} />{e.venue}</span>
-                          <span className="inline-flex items-center gap-1 text-neon-amber"><Clock size={12} />Report {fmtTime(e.reporting_time)}</span>
+                          <span className="inline-flex items-center gap-1 text-neon-amber"><Clock size={12} />{isMoment(e) ? 'Due' : 'Report'} {fmtTime(e.reporting_time)}</span>
                         </div>
                       </div>
                       {mine && (mute ? <BellOff size={16} className="mt-1 shrink-0 text-white/30" /> : <Bell size={16} className="mt-1 shrink-0 text-neon-pink" />)}

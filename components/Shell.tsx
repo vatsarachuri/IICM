@@ -5,7 +5,7 @@ import {
   PackageSearch, ScrollText, Ticket, Users, UserRound,
 } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { cx, fmtDT, relTime, visibleAnnouncements } from '@/lib/utils';
+import { cx, fmtDT, isMoment, relTime, visibleAnnouncements } from '@/lib/utils';
 import { firedMap, markFired, mutedMap, remindersFor, showNotif } from '@/lib/notify';
 import { Avatar, Chip, Modal } from './ui';
 
@@ -66,7 +66,7 @@ export default function Shell({ screen, go, children }: { screen: Screen; go: (s
         remindersFor(ev).forEach((r) => {
           if (r.at <= now && now - r.at < 10 * 6e4 && !fired[r.id]) {
             markFired(r.id);
-            const body = `${ev.title} · report ${relTime(ev.reporting_time, now)} at ${ev.venue}`;
+            const body = isMoment(ev) ? `${ev.title} · ${relTime(ev.start_time, now)}` : `${ev.title} · report ${relTime(ev.reporting_time, now)} at ${ev.venue}`;
             showNotif(`${r.label}`, body, r.id).then((ok) => { if (!ok) toast(`${r.label}: ${ev.title}`, 'info'); });
           }
         });

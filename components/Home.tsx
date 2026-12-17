@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import type { Profile } from '@/lib/types';
-import { countdown, fmtDT, fmtTime, fmtDate, relTime, sessionApplies, visibleAnnouncements } from '@/lib/utils';
+import { countdown, fmtDT, fmtTime, fmtDate, isMoment, relTime, sessionApplies, visibleAnnouncements } from '@/lib/utils';
 import { Avatar, Btn, Card, Chip, Input, Ring, Stat } from './ui';
 import type { Screen } from './Shell';
 
@@ -110,7 +110,7 @@ export default function HomeScreen({ go }: { go: (s: Screen) => void }) {
                 <span className="inline-flex items-center gap-1"><CalendarClock size={14} />{fmtDate(next.start_time)} · {fmtTime(next.start_time)}</span>
                 <span className="inline-flex items-center gap-1"><MapPin size={14} />{next.venue}</span>
               </p>
-              <div className="mt-4 rounded-2xl bg-neon-amber/10 px-3 py-2 text-sm text-neon-amber">Report by <b>{fmtTime(next.reporting_time)}</b> · {relTime(next.reporting_time)}</div>
+              <div className="mt-4 rounded-2xl bg-neon-amber/10 px-3 py-2 text-sm text-neon-amber">{isMoment(next) ? 'At' : 'Report by'} <b>{fmtTime(next.reporting_time)}</b> · {relTime(next.reporting_time)}</div>
               <div className="mt-4"><Digits to={next.start_time} done="Happening now" /></div>
             </>
           ) : nextLeg ? (

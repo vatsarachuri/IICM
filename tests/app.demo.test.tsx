@@ -173,7 +173,8 @@ describe('home screen', () => {
 
   it('shows an event that has started as live, not as a countdown running upwards', () => {
     seed(MEMBER, (db) => {
-      const e = db.events[0];
+      const mine = db.event_participants.find((p) => p.user_id === MEMBER)!;
+      const e = db.events.find((x) => x.id === mine.event_id)!;
       e.start_time = new Date(Date.now() - 6e5).toISOString();
       e.end_time = new Date(Date.now() + 36e5).toISOString();
     });

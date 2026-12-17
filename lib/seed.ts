@@ -1,8 +1,8 @@
 import { DB, emptyDB, Profile, Perm, EventT, Club, TravelLeg, Ticket, Attendance, AttStatus } from './types';
 
 /**
- * DEMO DATA. All names, dates, train numbers and venues are ILLUSTRATIVE placeholders —
- * replace with the real IICM 9.0 schedule/roster (People → Import roster, Schedule → Add event).
+ * DEMO DATA. The event schedule and deadlines below come from the IICM schedule workbook. People, teams, travel,
+ * tickets and train numbers are still ILLUSTRATIVE placeholders.
  */
 const at = (day: number, h: number, m = 0, month = 11) => new Date(2026, month, day, h, m).toISOString();
 
@@ -18,10 +18,123 @@ export const CLUB_DEFS: { name: string; color: string; count: number; focus: str
   { name: 'Quiz', color: '#ffffff', count: 18, focus: 'Quizzing' },
   { name: 'Sapphire', color: '#ff8a1f', count: 26, focus: 'Fashion & Styling' },
   { name: 'PAF', color: '#ffa040', count: 22, focus: 'Performing Arts' },
-  { name: 'Aesthetica', color: '#cfcfcf', count: 17, focus: 'Fine Arts' },
+  { name: 'Aesthetica', color: '#cfcfcf', count: 11, focus: 'Fine Arts' },
+  { name: 'Focus', color: '#ffd9a8', count: 6, focus: 'Film, Photo & Digital' },
   { name: 'Eunoia', color: '#e55a00', count: 18, focus: 'Literary' },
   { name: 'Rhapsody', color: '#ffb870', count: 17, focus: 'Music' },
 ];
+
+/**
+ * Meet schedule, transcribed from "IICM Schedule.xlsx", sheet 1. Times follow the coloured blocks
+ * (practice, event, ceremony), not the yellow buffer around them.
+ * [day of December, start hour, length in hours, title, category, venue]
+ */
+type Slot = [number, number, number, string, string, string];
+const APD_ROOMS_26 = 'A11 1B, A10 (1A-1D, 2A-2C, 3A-3C), A13 (2A-2C)';
+export const SCHEDULE: Slot[] = [
+  // Day 0
+  [25, 8, 7, 'Group Dance · Practice', 'Dance', 'Stage (Football)'],
+  [25, 9, 13, 'Band · Soundcheck', 'Music', 'Stage (Mind Tree)'],
+  [25, 9, 12, 'Stage Play · Practice', 'Theatre', 'Auditorium'],
+  [25, 10, 4, 'Cryptic Crossword', 'Literary', 'A17 2A, A17 2B'],
+  [25, 11, 6, 'Filmmaking & Photography · Camera Registration', 'Photography', 'A13 1A'],
+  [25, 11, 10, 'Solo Singing', 'Music', 'Hall A'],
+  [25, 12, 15, 'Street Play · Practice', 'Theatre', 'Ganga-Yamuna Compound'],
+  [25, 12, 6, 'Charcoal Art', 'Fine Arts', 'SAC Hall / Peepal'],
+  [25, 13, 4, 'Hindi Story Writing', 'Literary', 'A17 1B'],
+  [25, 15, 11, 'Scrabble', 'Literary', 'A19 Conference Room'],
+  [25, 17, 7, 'Group Dance', 'Dance', 'Stage (Football)'],
+  [25, 17, 6, '3D Sculpting Battle', 'Fine Arts', 'A11 1A, A11 1B'],
+  [25, 22, 3, 'Mime · Practice', 'Theatre', 'Auditorium'],
+  // Day 1
+  [26, 8, 8, 'Group Dance · Practice', 'Dance', 'Stage (Football)'],
+  [26, 8, 14, 'Stage Play', 'Theatre', 'Auditorium'],
+  [26, 8, 5, 'Live Sketching', 'Fine Arts', 'SAC Hall / Peepal'],
+  [26, 9, 4, 'Band · Soundcheck', 'Music', 'Stage (Mind Tree)'],
+  [26, 9, 6, 'General Quiz', 'Quiz', 'A18 1, A18 2'],
+  [26, 9, 8, 'Mushaira', 'Literary', 'A13 3A'],
+  [26, 9, 14, 'APD', 'Literary', APD_ROOMS_26],
+  [26, 9, 11, 'Street Play', 'Theatre', 'Ganga-Yamuna Compound'],
+  [26, 10, 24, 'Design Marathon', 'Digital', 'A11 1A'],
+  [26, 10, 2, 'Mixology', 'Culinary', 'Alder'],
+  [26, 13, 2, 'Mixology', 'Culinary', 'Alder'],
+  [26, 14, 9, 'Pair on Stage', 'Music', 'Stage (Mind Tree)'],
+  [26, 14, 2, 'English Poetry Writing', 'Literary', 'A17 1B'],
+  [26, 14, 8, 'Costume Design', 'Fine Arts', 'SAC Hall / Peepal'],
+  [26, 17, 7, 'Group Dance', 'Dance', 'Stage (Football)'],
+  [26, 17, 6, 'Sports Quiz', 'Quiz', 'A18 1, A18 2'],
+  [26, 20, 4, 'English Story Writing', 'Literary', 'A17 1B'],
+  [26, 23, 4, 'Mime', 'Theatre', 'Auditorium'],
+  // Day 2
+  [27, 8, 14, 'Stage Play', 'Theatre', 'Auditorium'],
+  [27, 9, 16, 'Standup', 'Theatre', 'A13 1A'],
+  [27, 9, 8, 'English Poetry Slam', 'Literary', 'A13 3A'],
+  [27, 9, 14, 'APD', 'Literary', 'A11 1B, A10 (1A-1D, 2A)'],
+  [27, 9, 11, 'Street Play', 'Theatre', 'Ganga-Yamuna Compound'],
+  [27, 10, 10, 'Fashion · Practice', 'Fashion', 'Stage (Football)'],
+  [27, 10, 6, 'SBT Quiz', 'Quiz', 'A18 1, A18 2'],
+  [27, 10, 2, 'Tag Team', 'Culinary', 'Alder'],
+  [27, 11, 8, 'Band', 'Music', 'Stage (Mind Tree)'],
+  [27, 11, 10, 'Just Duet · Practice', 'Dance', 'OAT'],
+  [27, 11, 2, 'Hindi Poetry Writing', 'Literary', 'A17 1B'],
+  [27, 12, 2, 'Tag Team', 'Culinary', 'Alder'],
+  [27, 12, 5, 'Canvas Painting', 'Fine Arts', 'SAC Hall / Peepal'],
+  [27, 18, 6, 'India Quiz', 'Quiz', 'A18 1, A18 2'],
+  [27, 23, 4, 'Mime', 'Theatre', 'Auditorium'],
+  // Day 3
+  [28, 7, 6, 'MELA Quiz', 'Quiz', 'A18 1, A18 2'],
+  [28, 8, 8, 'Mono Acting', 'Theatre', 'Auditorium'],
+  [28, 9, 8, 'JAM', 'Literary', 'A13 1A'],
+  [28, 10, 8, 'Hindi Poetry Slam', 'Literary', 'A13 3A'],
+  [28, 10, 15, 'Improv', 'Theatre', 'A11 1A'],
+  [28, 10, 2, 'Cook Off', 'Culinary', 'Alder'],
+  [28, 11, 8, 'Band', 'Music', 'Stage (Mind Tree)'],
+  [28, 13, 9, 'Fashion Show', 'Fashion', 'Stage (Football)'],
+  [28, 13, 2, 'Cook Off', 'Culinary', 'Alder'],
+  [28, 14, 7, 'TLC Quiz', 'Quiz', 'A18 1, A18 2'],
+  [28, 17, 6, 'Filmmaking Screening · Online', 'Filmmaking', 'A18 1'],
+  [28, 17, 5, 'SPIC MACAY Event', 'General', 'Auditorium'],
+  [28, 18, 9, 'Just Duet', 'Dance', 'OAT'],
+  [28, 23, 3, 'Stage Play', 'Theatre', 'Auditorium'],
+  // Day 4
+  [29, 8, 8, 'Mono Acting', 'Theatre', 'Auditorium'],
+  [29, 8, 6, 'HELM Quiz', 'Quiz', 'A18 1, A18 2'],
+  [29, 9, 8, 'JAM', 'Literary', 'A13 1A'],
+  [29, 9, 11, 'Classical Solo', 'Music', 'Hall A'],
+  [29, 10, 6, 'Photoshop Battle', 'Digital', 'A11 1A, A11 1B'],
+  [29, 11, 6, 'Filmmaking Screening · Offline', 'Filmmaking', 'A18 1'],
+  [29, 12, 5, 'Street Battle', 'Dance', 'Ganga-Yamuna Compound'],
+  [29, 17, 2, 'Closing Ceremony', 'Ceremony', 'Auditorium'],
+  [29, 19, 4, 'Pronite', 'Ceremony', 'Stage (Football)'],
+];
+
+/**
+ * Sheet 2, "Submission and release deadline": [day of December, hour, minute, title, category].
+ * "EOD" is 23:59. Theme releases already past on 16 Dec are left out.
+ */
+export const DEADLINES: [number, number, number, string, string][] = [
+  [17, 23, 59, 'Group Dance · Track submission', 'Dance'],
+  [18, 23, 59, 'Just Duet · Track submission', 'Dance'],
+  [20, 23, 59, 'Stage Play · Details and requirements due', 'Theatre'],
+  [20, 23, 59, 'Mono Act · Requirements due', 'Theatre'],
+  [24, 23, 59, 'Fashion Show · Track submission', 'Fashion'],
+  [24, 23, 59, 'Photography Competition · Submission', 'Photography'],
+  [24, 23, 59, 'Online Photostory · Submission', 'Photography'],
+  [25, 18, 0, 'Online Short Filmmaking · Submission', 'Filmmaking'],
+  [25, 18, 0, 'Street Photo · Theme release', 'Photography'],
+  [25, 21, 0, '51hr Short Film · Theme release', 'Filmmaking'],
+  [25, 23, 59, 'Online Modelling · Submission', 'Fashion'],
+  [27, 10, 0, 'Design Marathon · Submission', 'Digital'],
+  [27, 23, 59, 'Street Photo · Submission', 'Photography'],
+  [27, 23, 59, '3D Animation · Submission', 'Digital'],
+  [28, 0, 0, '51hr Short Film · Submission', 'Filmmaking'],
+  [28, 23, 59, 'Online Graphic Design · Submission', 'Digital'],
+];
+
+/** Which club (index into CLUB_DEFS) each category belongs to; others have no club. */
+const CLUB_OF: Record<string, number> = { Dance: 0, Quiz: 1, Fashion: 2, Theatre: 3, 'Fine Arts': 4, Filmmaking: 5, Photography: 5, Digital: 5, Literary: 6, Music: 7 };
+/** Demo only: how many members of each club are entered in its events. */
+const TEAM_SIZE = [24, 6, 14, 12, 8, 6, 8, 10];
 
 export function buildSeed(): { db: DB; hostId: string } {
   seedState = 20261213;
@@ -72,38 +185,34 @@ export function buildSeed(): { db: DB; hostId: string } {
   const hostId = host.id;
 
   // ---------- events ----------
-  const ev = (id: string, title: string, category: string, club: number | null, day: number, h: number, m: number, mins: number, venue: string, coord: string, ins: string): EventT => ({
-    id, title, category, club_id: club === null ? null : clubs[club].id,
-    start_time: at(day, h, m), end_time: at(day, h, m + mins), reporting_time: at(day, h, m - 30),
-    venue, city: 'Mandi', coordinator: coord, instructions: ins,
+  const clubId = (category: string) => (category in CLUB_OF ? clubs[CLUB_OF[category]].id : null);
+  const sheetNotes = (title: string, category: string) => [
+    /Film|Photo(?!shop)|Graphic|3D Animation|Design Marathon/.test(title) ? 'Submission room for Digital Arts, Film-making and Photography: A13-3A (Day 0).' : '',
+    category === 'Music' && !/Soundcheck/.test(title) ? 'Submit the setlist and lyrics sheet (if any) at least 1 hour before the event.' : '',
+    title === 'APD' ? 'There is an online test for adjudicators; the sheet gives no date.' : '',
+  ].filter(Boolean).join(' ');
+  const slots = SCHEDULE.map(([day, hour, hours, title, category, venue], i): EventT => ({
+    id: `e${i + 1}`, title, category, club_id: clubId(category),
+    start_time: at(day, hour), end_time: at(day, hour + hours), reporting_time: at(day, hour, -30),
+    venue, city: 'Mandi', coordinator: '', instructions: sheetNotes(title, category),
+  }));
+  // a deadline is a moment: start, end and reporting time are the same, so reminders count down to it
+  const due = DEADLINES.map(([day, hour, minute, title, category], i): EventT => {
+    const when = at(day, hour, minute);
+    return {
+      id: `d${i + 1}`, title, category, club_id: clubId(category), start_time: when, end_time: when, reporting_time: when,
+      venue: 'Submission', city: 'Mandi', coordinator: '', instructions: sheetNotes(title, category),
+    };
   });
-  db.events = [
-    ev('e1', 'Contingent Registration & Briefing', 'General', null, 23, 16, 0, 60, 'Admin Block, IIT Mandi', 'Skanz', 'Carry institute ID + printed ticket. Collect contingent kit.'),
-    ev('e2', 'Opening Ceremony', 'Ceremony', null, 24, 18, 0, 90, 'Main Auditorium', 'Host Desk', 'Contingent blazers mandatory. Assemble at Gate 2 by 17:15.'),
-    ev('e3', 'Group Dance · Prelims', 'Dance', 0, 25, 10, 0, 75, 'Open Air Theatre', 'Udghosh Lead', 'Costume check at green room 45 min prior.'),
-    ev('e4', 'General Quiz · Finals', 'Quiz', 1, 25, 11, 30, 120, 'LT-1', 'Quiz Lead', 'No electronic devices. Teams of 3.'),
-    ev('e5', 'Western Vocals · Solo', 'Music', 6, 25, 14, 0, 90, 'Music Room', 'Rhapsody Lead', 'Bring backing track on USB and phone.'),
-    ev('e6', 'Fashion Showcase', 'Fashion', 2, 25, 17, 30, 90, 'Main Auditorium', 'Sapphire Lead', 'Makeup 3h before. Report to green room.'),
-    ev('e7', 'Nukkad Natak', 'Theatre', 3, 26, 9, 30, 60, 'Central Lawn', 'PAF Lead', 'Props must be pre-approved by the judges desk.'),
-    ev('e8', 'On-spot Painting', 'Fine Arts', 4, 26, 11, 0, 180, 'Design Studio', 'Aesthetica Lead', 'Materials provided; bring personal brushes.'),
-    ev('e9', 'Parliamentary Debate', 'Literary', 5, 26, 14, 30, 120, 'LT-2', 'Eunoia Lead', 'Formal attire. Prep room opens 45 min before.'),
-    ev('e10', 'Band Battle', 'Music', 6, 26, 19, 0, 120, 'Open Air Theatre', 'Rhapsody Lead', 'Soundcheck slot 16:00. Instruments via backline.'),
-    ev('e11', 'Group Dance · Finals', 'Dance', 0, 27, 18, 0, 120, 'Open Air Theatre', 'Udghosh Lead', 'Finalists only. Costume change room B.'),
-    ev('e12', 'Closing Ceremony & Results', 'Ceremony', null, 28, 18, 30, 90, 'Main Auditorium', 'Host Desk', 'Entire contingent attends. Group photo at 17:45.'),
-  ];
-  // participants per event
-  const byClub = (ci: number) => db.profiles.filter((p) => p.club_id === clubs[ci].id);
+  db.events = [...slots, ...due];
+  // participants: a team from the owning club; everyone for ceremonies and general events; culinary is open entry
   let epId = 0;
-  const add = (eid: string, uid: string) => db.event_participants.push({ id: `ep-${++epId}`, event_id: eid, user_id: uid });
   db.events.forEach((e) => {
-    if (!e.club_id) { db.profiles.forEach((p) => add(e.id, p.id)); return; }
     const ci = clubs.findIndex((c) => c.id === e.club_id);
-    const pool = byClub(ci);
-    const k = Math.min(pool.length, e.category === 'Dance' ? 24 : e.category === 'Quiz' ? 6 : e.category === 'Fashion' ? 14 : 8 + Math.floor(rnd() * 6));
-    pool.slice(0, k).forEach((p) => add(e.id, p.id));
+    const who = ci >= 0 ? db.profiles.filter((p) => p.club_id === e.club_id).slice(0, TEAM_SIZE[ci])
+      : e.category === 'Culinary' ? [] : db.profiles;
+    who.forEach((p) => db.event_participants.push({ id: `ep-${++epId}`, event_id: e.id, user_id: p.id }));
   });
-  // host & coordinators also take part in a few
-  add('e3', hostId);
 
   // ---------- travel ----------
   const legs: TravelLeg[] = [
@@ -164,14 +273,14 @@ export function buildSeed(): { db: DB; hostId: string } {
   // ---------- notices & misc ----------
   db.announcements = [
     { id: 'an1', title: 'Welcome to ContingentOS ', body: 'Your personal schedule, tickets, live map and attendance all live here. Turn on notifications in Profile so you never miss a reporting time.', priority: 'normal', club_id: null, created_by: hostId, created_at: new Date(Date.now() - 36e5 * 5).toISOString() },
-    { id: 'an2', title: 'Blazer + ID mandatory at Opening Ceremony', body: 'Assemble at Gate 2 by 17:15 on 24 Dec. Late entries will not be allowed into the first rows.', priority: 'urgent', club_id: null, created_by: hostId, created_at: new Date(Date.now() - 36e5 * 2).toISOString() },
+    { id: 'an2', title: 'Submission room', body: 'Digital Arts, Film-making and Photography submissions: room A13-3A (Day 0).', priority: 'normal', club_id: null, created_by: hostId, created_at: new Date(Date.now() - 36e5 * 2).toISOString() },
   ];
   db.lost_found = [
     { id: 'lf1', kind: 'found', title: 'Black power bank (10000 mAh)', description: 'Found near LT-1 charging point.', location: 'LT-1', photo_path: null, reported_by: db.profiles[12].id, created_at: new Date(Date.now() - 36e5 * 20).toISOString(), resolved: false },
   ];
   db.contentions = [
     {
-      id: 'c1', submitted_by: db.profiles[30].id, target_iit: 'IIT Bombay', event_name: 'General Quiz · Finals',
+      id: 'c1', submitted_by: db.profiles[30].id, target_iit: 'IIT Bombay', event_name: 'General Quiz',
       description: 'Illustrative sample: team was seen using a phone during the written round. Photo evidence attached by the participant.',
       occurred_at: new Date(Date.now() - 5 * 36e5).toISOString(), location: 'LT-1', witness: 'Quiz club members', status: 'under_review', review_note: 'Collecting the invigilator statement.',
       evidence: [], history: [{ at: new Date(Date.now() - 3 * 36e5).toISOString(), by: db.profiles[70].id, status: 'under_review', note: 'Picked up by security POC.' }],

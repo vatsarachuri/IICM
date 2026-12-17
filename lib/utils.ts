@@ -111,6 +111,9 @@ export const readBytes = (file: Blob) => new Promise<ArrayBuffer>((res, rej) => 
 export const visibleAnnouncements = <T extends { club_id: string | null; created_at: string }>(list: T[], me: { role: string; club_id: string | null }) =>
   list.filter((a) => !a.club_id || a.club_id === me.club_id || me.role !== 'participant').sort((a, b) => b.created_at.localeCompare(a.created_at));
 
+/** A deadline or release: a moment rather than something with a duration. */
+export const isMoment = (e: { start_time: string; end_time: string }) => e.start_time === e.end_time;
+
 /** Whether a roll call is one this member is expected at. */
 export const sessionApplies = (s: { scope: 'all' | 'club'; club_id: string | null }, p: { club_id: string | null }) =>
   s.scope === 'all' || s.club_id === p.club_id;

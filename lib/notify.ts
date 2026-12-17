@@ -1,4 +1,5 @@
 import { EventT } from './types';
+import { isMoment } from './utils';
 
 export const REMINDERS = [
   { key: '24h', ms: 24 * 36e5, label: '24 hours to go' },
@@ -8,7 +9,7 @@ export const REMINDERS = [
 
 export function remindersFor(ev: EventT) {
   const rep = new Date(ev.reporting_time).getTime();
-  return REMINDERS.map((r) => ({ ...r, at: rep - r.ms, eventId: ev.id, id: `${ev.id}:${r.key}` }));
+  return REMINDERS.map((r) => ({ ...r, label: r.key === '30m' && isMoment(ev) ? '30 minutes to go' : r.label, at: rep - r.ms, eventId: ev.id, id: `${ev.id}:${r.key}` }));
 }
 
 export async function ensurePermission(): Promise<NotificationPermission | 'unsupported'> {
