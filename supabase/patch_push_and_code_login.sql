@@ -54,8 +54,8 @@ create extension if not exists pg_cron;
 create or replace function public.notify_push() returns trigger language plpgsql security definer set search_path = public as $$
 begin
   perform net.http_post(
-    url := 'https://<PROJECT_REF>.supabase.co/functions/v1/send-push',
-    headers := jsonb_build_object('Content-Type','application/json','x-push-secret','<PUSH_SECRET>'),
+    url := 'https://bozfedywtrkspkeiwvdu.supabase.co/functions/v1/send-push',
+    headers := jsonb_build_object('Content-Type','application/json','x-push-secret','9mjdnsbxcezvi80qop46tk5ga13hufyr'),
     body := jsonb_build_object('type', TG_OP, 'table', TG_TABLE_NAME, 'record', to_jsonb(NEW), 'old_record', case when TG_OP = 'UPDATE' then to_jsonb(OLD) else null end)
   );
   return NEW;
@@ -73,8 +73,8 @@ create trigger push_legs after update on travel_legs for each row when (OLD.stat
 -- event reminders: every minute
 select cron.schedule('contingentos-reminders', '* * * * *', $$
   select net.http_post(
-    url := 'https://<PROJECT_REF>.supabase.co/functions/v1/send-push',
-    headers := jsonb_build_object('Content-Type','application/json','x-push-secret','<PUSH_SECRET>'),
+    url := 'https://bozfedywtrkspkeiwvdu.supabase.co/functions/v1/send-push',
+    headers := jsonb_build_object('Content-Type','application/json','x-push-secret','9mjdnsbxcezvi80qop46tk5ga13hufyr'),
     body := '{"type":"reminders"}'::jsonb)
 $$);
 select cron.schedule('contingentos-purge-locations', '*/15 * * * *', $$ select public.purge_expired_locations() $$);

@@ -2,11 +2,11 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'ContingentOS · IIT Dharwad',
+  title: 'IICM 9.0',
   description: 'Private contingent management for IIT Dharwad Inter-IIT travel.',
   manifest: '/manifest.webmanifest',
   icons: { icon: '/icon-192.png', apple: '/apple-touch-icon.png' },
-  appleWebApp: { capable: true, title: 'ContingentOS', statusBarStyle: 'black-translucent' },
+  appleWebApp: { capable: true, title: 'IICM 9.0', statusBarStyle: 'black-translucent' },
 };
 export const viewport: Viewport = {
   themeColor: '#000000',
