@@ -45,12 +45,9 @@ export default function Login() {
           <span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-pulseRing rounded-full bg-neon-lime" /><span className="relative inline-flex h-2 w-2 rounded-full bg-neon-lime" /></span>
           IIT Dharwad · Inter-IIT Contingent
         </div>
-        <h1 className="font-display text-5xl font-bold leading-[1.02] tracking-tight">
-          CONTINGENT<span className="text-[#ff6a00]">/OS</span>
+        <h1 className="font-display text-4xl font-bold leading-[1.02] tracking-tight sm:text-5xl">
+          IICM-<span className="text-[#ff6a00]">DHARWAD</span>
         </h1>
-        <p className="mt-3 text-[15px] leading-relaxed text-white/55">
-          One private command centre for your schedule, tickets, live map, attendance and reports — only for invited contingent members.
-        </p>
         <div className="mt-5 flex flex-wrap gap-2 text-xs text-white/60">
           {[[<Sparkles key="a" size={13} />, 'Personal schedule'], [<MapPin key="b" size={13} />, 'Live map'], [<Ticket key="c" size={13} />, 'Tickets']].map(([i, t], k) => (
             <span key={k} className="inline-flex items-center gap-1.5 rounded-full bg-white/[.07] px-3 py-1.5">{i}{t}</span>
